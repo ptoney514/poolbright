@@ -1,0 +1,63 @@
+import SwiftUI
+
+struct OnboardingVolumeView: View {
+    @Bindable var viewModel: OnboardingViewModel
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(spacing: Theme.Spacing.xxl) {
+            Spacer()
+
+            VStack(spacing: Theme.Spacing.sm) {
+                Image(systemName: "ruler.fill")
+                    .font(.system(size: 48))
+                    .foregroundStyle(Theme.Colors.poolTeal)
+
+                Text("Pool Volume")
+                    .font(Theme.Typography.title)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+
+                Text("We use this to calculate exact chemical dosages. An estimate is fine to start.")
+                    .font(Theme.Typography.body)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack {
+                    TextField("e.g. 15000", text: $viewModel.volumeText)
+                        .font(Theme.Typography.title3)
+                        .keyboardType(.numberPad)
+                        .focused($isFocused)
+
+                    Text("gallons")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+                .padding(Theme.Spacing.md)
+                .background(Theme.Colors.card)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                .themed(shadow: Theme.Shadows.sm)
+
+                if let error = viewModel.volumeError {
+                    Text(error)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.error)
+                        .padding(.leading, Theme.Spacing.xs)
+                }
+
+                Text("Typical in-ground pool: 10,000 - 20,000 gallons")
+                    .font(Theme.Typography.footnote)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .padding(.leading, Theme.Spacing.xs)
+                    .padding(.top, Theme.Spacing.xxs)
+            }
+            .padding(.horizontal, Theme.Spacing.xl)
+
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, Theme.Spacing.xl)
+        .onAppear { isFocused = true }
+    }
+}

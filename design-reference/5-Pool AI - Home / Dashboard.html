@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home / Dashboard | Pool AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-3.1.1.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['SF Pro Display', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['SF Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
+                    },
+                    colors: {
+                        'pool-teal': '#0A7EA4',
+                        'pool-teal-dark': '#065A78',
+                        'pool-accent': '#00C9A7',
+                        'pool-bg': '#F0F7FA',
+                        'pool-dark-bg': '#0F172A',
+                        'pool-card-dark': '#1E293B',
+                        'pool-text-primary': '#1A2B3C',
+                        'pool-text-secondary': '#6B8299',
+                        'pool-text-muted': '#A0B4C8',
+                        'pool-border': '#E1EBF0',
+                        'pool-success': '#27AE60',
+                        'pool-warning': '#F5A623',
+                        'pool-error': '#E74C3C',
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(10, 126, 164, 0.08)',
+                        'glow': '0 0 25px rgba(0, 201, 167, 0.4)',
+                        'inner-light': 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)',
+                        'card': '0 10px 30px -5px rgba(0, 0, 0, 0.05)',
+                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.6s ease-out forwards',
+                        'slide-up': 'slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    }
+                }
+            }
+        }
+    </script>
+    <script> window.FontAwesomeConfig = { autoReplaceSvg: 'nest'};</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link href="https://fonts.cdnfonts.com/css/sf-pro-display" rel="stylesheet">
+    <style>
+        /* iOS Safe Area Support */
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 80px); /* Extra padding for bottom nav */
+        }
+        
+        /* Hide scrollbar */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .glass-card-light {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-pool-bg dark:bg-pool-dark-bg text-pool-text-primary dark:text-pool-text-dark min-h-screen font-sans antialiased selection:bg-pool-accent selection:text-white">
+
+    <!-- Header Section with Gradient -->
+    <header id="dashboard-header" class="relative bg-gradient-to-b from-pool-teal to-pool-teal-dark pb-32 pt-14 rounded-b-[40px] shadow-lg overflow-hidden z-10">
+        <!-- Abstract Background Decorations -->
+        <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+        <div class="absolute bottom-0 left-0 w-48 h-48 bg-pool-accent/20 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none"></div>
+        
+        <div class="px-6 relative z-10">
+            <!-- Top Bar: Greeting & Notifications -->
+            <div class="flex justify-between items-start mb-8 animate-fade-in">
+                <div>
+                    <div class="flex items-center gap-2 text-white/90 mb-1">
+                        <span class="text-sm font-medium tracking-wide opacity-90">Good morning ☀️</span>
+                    </div>
+                    <div class="flex items-center gap-2 group cursor-pointer">
+                        <h1 class="text-2xl font-bold text-white tracking-tight">Backyard Pool</h1>
+                        <i class="fa-solid fa-pen text-white/50 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                    </div>
+                </div>
+                <button class="relative w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white transition-all duration-200 active:scale-95 shadow-lg">
+                    <i class="fa-regular fa-bell text-lg"></i>
+                    <span class="absolute top-2 right-2.5 w-2 h-2 bg-pool-error rounded-full border border-pool-teal-dark"></span>
+                </button>
+            </div>
+
+            <!-- Glassmorphism Pool Status Card -->
+            <div class="glass-panel rounded-3xl p-5 shadow-glass animate-slide-up" style="animation-delay: 0.1s;">
+                <div class="flex justify-between items-center mb-5">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+                            <i class="fa-solid fa-droplet text-white text-sm"></i>
+                        </div>
+                        <span class="text-white font-medium text-sm tracking-wide">Pool Status</span>
+                    </div>
+                    <span class="px-3 py-1 bg-pool-success/90 backdrop-blur-md text-white text-xs font-bold rounded-full border border-white/20 shadow-sm uppercase tracking-wider">Good</span>
+                </div>
+
+                <!-- Chemical Mini-Cells Grid -->
+                <div class="grid grid-cols-4 gap-3 mb-4">
+                    <!-- FC Cell -->
+                    <div class="flex flex-col items-center bg-white/10 rounded-xl py-3 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-colors">
+                        <span class="font-mono text-lg font-bold text-white mb-1">3.0</span>
+                        <span class="text-[10px] font-medium text-white/70 uppercase tracking-wider">FC</span>
+                    </div>
+                    <!-- pH Cell -->
+                    <div class="flex flex-col items-center bg-white/10 rounded-xl py-3 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-colors">
+                        <span class="font-mono text-lg font-bold text-white mb-1">7.4</span>
+                        <span class="text-[10px] font-medium text-white/70 uppercase tracking-wider">pH</span>
+                    </div>
+                    <!-- TA Cell -->
+                    <div class="flex flex-col items-center bg-white/10 rounded-xl py-3 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-colors">
+                        <span class="font-mono text-lg font-bold text-white mb-1">90</span>
+                        <span class="text-[10px] font-medium text-white/70 uppercase tracking-wider">TA</span>
+                    </div>
+                    <!-- CYA Cell -->
+                    <div class="flex flex-col items-center bg-white/10 rounded-xl py-3 border border-white/10 backdrop-blur-sm hover:bg-white/15 transition-colors">
+                        <span class="font-mono text-lg font-bold text-white mb-1">40</span>
+                        <span class="text-[10px] font-medium text-white/70 uppercase tracking-wider">CYA</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-center gap-2 text-white/60 text-xs font-medium">
+                    <i class="fa-regular fa-clock"></i>
+                    <span>Last tested 2 days ago</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="px-6 -mt-24 relative z-20 pb-24 space-y-6">
+        
+        <!-- Primary CTA: Add New Reading -->
+        <button onclick="window.location.href='#test'" class="w-full group relative overflow-hidden rounded-3xl shadow-xl shadow-pool-teal/20 transform transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] animate-slide-up" style="animation-delay: 0.2s;">
+            <div class="absolute inset-0 bg-gradient-to-r from-pool-accent to-pool-teal opacity-100"></div>
+            <!-- Shine effect -->
+            <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+            
+            <div class="relative p-5 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30 shadow-inner">
+                        <i class="fa-solid fa-plus text-xl"></i>
+                    </div>
+                    <div class="text-left">
+                        <h3 class="text-white font-bold text-lg leading-tight">Add New Reading</h3>
+                        <p class="text-white/90 text-xs mt-1 font-medium">Test your water & get advice</p>
+                    </div>
+                </div>
+                <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white">
+                    <i class="fa-solid fa-chevron-right text-sm"></i>
+                </div>
+            </div>
+        </button>
+
+        <!-- AI Insight Card -->
+        <div id="ai-insight-card" class="bg-white dark:bg-pool-card-dark rounded-3xl p-5 shadow-card border border-pool-border dark:border-white/5 animate-slide-up" style="animation-delay: 0.3s;">
+            <div class="flex items-start gap-4">
+                <div class="relative flex-shrink-0">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+                        <i class="fa-solid fa-wand-magic-sparkles text-white text-xs"></i>
+                    </div>
+                    <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-white dark:bg-pool-card-dark rounded-full flex items-center justify-center">
+                        <div class="w-2.5 h-2.5 bg-pool-success rounded-full animate-pulse"></div>
+                    </div>
+                </div>
+                <div class="flex-1">
+                    <div class="flex items-center justify-between mb-1">
+                        <h4 class="text-xs font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-600 uppercase tracking-wider">AI Insight</h4>
+                        <span class="text-[10px] text-pool-text-muted">Just now</span>
+                    </div>
+                    <p class="text-pool-text-primary dark:text-gray-200 text-sm leading-relaxed font-medium mb-3">
+                        Your Free Chlorine has been trending low this week. With today's 92°F forecast, you'll likely need a chlorine boost.
+                    </p>
+                    <a href="#" class="inline-flex items-center text-pool-teal dark:text-pool-accent text-sm font-semibold hover:gap-2 transition-all group">
+                        Let's test now 
+                        <i class="fa-solid fa-arrow-right ml-1.5 text-xs transition-transform group-hover:translate-x-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity Section -->
+        <section id="recent-activity" class="animate-slide-up" style="animation-delay: 0.4s;">
+            <div class="flex items-center justify-between mb-4 px-1">
+                <h2 class="text-lg font-bold text-pool-text-primary dark:text-white">Recent Activity</h2>
+                <a href="#" class="text-pool-text-secondary text-xs font-medium hover:text-pool-teal transition-colors">See All</a>
+            </div>
+
+            <div class="space-y-3">
+                <!-- Activity Card 1 -->
+                <div class="bg-white dark:bg-pool-card-dark rounded-2xl p-4 shadow-sm border border-pool-border dark:border-white/5 active:scale-[0.99] transition-transform duration-150 cursor-pointer hover:shadow-md">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-pool-text-secondary uppercase tracking-wide mb-1">Today</span>
+                            <span class="text-sm font-medium text-pool-text-primary dark:text-white">Weekly Maintenance</span>
+                        </div>
+                        <span class="px-2 py-1 bg-pool-success/10 text-pool-success text-[10px] font-bold rounded-md uppercase border border-pool-success/20">Good</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="bg-pool-bg dark:bg-gray-800 px-2 py-1 rounded-lg border border-pool-border dark:border-white/5">
+                            <span class="text-[10px] text-pool-text-muted uppercase mr-1">FC</span>
+                            <span class="text-xs font-mono font-bold text-pool-text-primary dark:text-white">3.0</span>
+                        </div>
+                        <div class="bg-pool-bg dark:bg-gray-800 px-2 py-1 rounded-lg border border-pool-border dark:border-white/5">
+                            <span class="text-[10px] text-pool-text-muted uppercase mr-1">pH</span>
+                            <span class="text-xs font-mono font-bold text-pool-text-primary dark:text-white">7.4</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-pool-border/50 dark:border-white/5">
+                        <div class="flex items-center gap-1.5 text-pool-text-secondary text-xs">
+                            <i class="fa-solid fa-thumbtack text-pool-teal text-[10px]"></i>
+                            <span>Crystal clear ✨</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-pool-text-muted text-xs"></i>
+                    </div>
+                </div>
+
+                <!-- Activity Card 2 -->
+                <div class="bg-white dark:bg-pool-card-dark rounded-2xl p-4 shadow-sm border border-pool-border dark:border-white/5 active:scale-[0.99] transition-transform duration-150 cursor-pointer hover:shadow-md">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-pool-text-secondary uppercase tracking-wide mb-1">Jun 12</span>
+                            <span class="text-sm font-medium text-pool-text-primary dark:text-white">Spot Check</span>
+                        </div>
+                        <span class="px-2 py-1 bg-pool-warning/10 text-pool-warning text-[10px] font-bold rounded-md uppercase border border-pool-warning/20">Attention</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="bg-pool-bg dark:bg-gray-800 px-2 py-1 rounded-lg border border-pool-border dark:border-white/5">
+                            <span class="text-[10px] text-pool-text-muted uppercase mr-1">FC</span>
+                            <span class="text-xs font-mono font-bold text-pool-text-primary dark:text-white">1.5</span>
+                        </div>
+                        <div class="bg-pool-bg dark:bg-gray-800 px-2 py-1 rounded-lg border border-pool-border dark:border-white/5">
+                            <span class="text-[10px] text-pool-text-muted uppercase mr-1">pH</span>
+                            <span class="text-xs font-mono font-bold text-pool-text-primary dark:text-white">7.2</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-pool-border/50 dark:border-white/5">
+                        <div class="flex items-center gap-1.5 text-pool-text-secondary text-xs">
+                            <i class="fa-solid fa-thumbtack text-pool-warning text-[10px]"></i>
+                            <span>Water slightly cloudy</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-pool-text-muted text-xs"></i>
+                    </div>
+                </div>
+
+                <!-- Activity Card 3 -->
+                <div class="bg-white dark:bg-pool-card-dark rounded-2xl p-4 shadow-sm border border-pool-border dark:border-white/5 active:scale-[0.99] transition-transform duration-150 cursor-pointer hover:shadow-md opacity-70">
+                    <div class="flex justify-between items-start mb-3">
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-pool-text-secondary uppercase tracking-wide mb-1">Jun 05</span>
+                            <span class="text-sm font-medium text-pool-text-primary dark:text-white">Season Opening</span>
+                        </div>
+                        <span class="px-2 py-1 bg-pool-success/10 text-pool-success text-[10px] font-bold rounded-md uppercase border border-pool-success/20">Good</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="bg-pool-bg dark:bg-gray-800 px-2 py-1 rounded-lg border border-pool-border dark:border-white/5">
+                            <span class="text-[10px] text-pool-text-muted uppercase mr-1">FC</span>
+                            <span class="text-xs font-mono font-bold text-pool-text-primary dark:text-white">4.0</span>
+                        </div>
+                        <div class="bg-pool-bg dark:bg-gray-800 px-2 py-1 rounded-lg border border-pool-border dark:border-white/5">
+                            <span class="text-[10px] text-pool-text-muted uppercase mr-1">pH</span>
+                            <span class="text-xs font-mono font-bold text-pool-text-primary dark:text-white">7.4</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-pool-border/50 dark:border-white/5">
+                        <div class="flex items-center gap-1.5 text-pool-text-secondary text-xs">
+                            <i class="fa-solid fa-thumbtack text-pool-teal text-[10px]"></i>
+                            <span>Opening day!</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-pool-text-muted text-xs"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-pool-card-dark/95 backdrop-blur-xl border-t border-gray-200 dark:border-gray-800 pb-safe z-50 shadow-[0_-5px_20px_rgba(0,0,0,0.03)]">
+        <div class="flex justify-around items-center px-2 pt-2 pb-4 max-w-md mx-auto">
+            <!-- Home Tab (Active) -->
+            <button class="flex flex-col items-center gap-1 w-20 group">
+                <div class="relative p-1.5 rounded-xl bg-pool-bg dark:bg-white/5 text-pool-teal transition-all duration-300">
+                    <i class="fa-solid fa-house text-lg"></i>
+                </div>
+                <span class="text-[10px] font-bold text-pool-teal">Home</span>
+            </button>
+            
+            <!-- Pool Profile Tab -->
+            <button class="flex flex-col items-center gap-1 w-20 group text-gray-400 dark:text-gray-500 hover:text-pool-text-primary dark:hover:text-gray-300 transition-colors">
+                <div class="relative p-1.5">
+                    <i class="fa-solid fa-water text-lg group-hover:scale-110 transition-transform"></i>
+                </div>
+                <span class="text-[10px] font-medium">Pool Profile</span>
+            </button>
+            
+            <!-- Tests Tab -->
+            <button class="flex flex-col items-center gap-1 w-20 group text-gray-400 dark:text-gray-500 hover:text-pool-text-primary dark:hover:text-gray-300 transition-colors">
+                <div class="relative p-1.5">
+                    <i class="fa-solid fa-flask text-lg group-hover:scale-110 transition-transform"></i>
+                </div>
+                <span class="text-[10px] font-medium">Tests</span>
+            </button>
+            
+            <!-- Settings Tab -->
+            <button class="flex flex-col items-center gap-1 w-20 group text-gray-400 dark:text-gray-500 hover:text-pool-text-primary dark:hover:text-gray-300 transition-colors">
+                <div class="relative p-1.5">
+                    <i class="fa-solid fa-gear text-lg group-hover:scale-110 transition-transform"></i>
+                </div>
+                <span class="text-[10px] font-medium">Settings</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // Simple animation for the notification bell
+        const bellBtn = document.querySelector('button i.fa-bell').parentElement;
+        setInterval(() => {
+            bellBtn.classList.add('scale-105');
+            setTimeout(() => {
+                bellBtn.classList.remove('scale-105');
+            }, 200);
+        }, 5000);
+
+        // Simulate data update
+        setTimeout(() => {
+            const aiCard = document.getElementById('ai-insight-card');
+            aiCard.classList.add('ring-2', 'ring-pool-accent/50', 'ring-offset-2', 'ring-offset-pool-bg');
+            setTimeout(() => {
+                aiCard.classList.remove('ring-2', 'ring-pool-accent/50', 'ring-offset-2', 'ring-offset-pool-bg');
+            }, 1000);
+        }, 2000);
+    </script>
+</body>
+</html>

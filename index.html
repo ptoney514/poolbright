@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Captain Command Center - iOS Mockup</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="phone-shell">
+      <div class="safe-top">
+        <div class="dynamic-island"></div>
+      </div>
+
+      <main id="app-content">
+        <section class="screen active" data-screen="home">
+          <header class="top-bar">
+            <div>
+              <p class="eyebrow">Team</p>
+              <h1>The Hustlers</h1>
+            </div>
+            <div class="top-actions">
+              <button class="icon-btn" aria-label="Profile">PT</button>
+              <button class="icon-btn" aria-label="More">•••</button>
+            </div>
+          </header>
+
+          <article class="card match-card">
+            <div class="row-between">
+              <h2>Tonight's Match</h2>
+              <span class="badge badge-gold">Starts in 45 min</span>
+            </div>
+            <p class="match-opponent">vs Chalk Breakers</p>
+            <p class="muted">The Cue Room · 7:30 PM</p>
+          </article>
+
+          <div class="status-grid">
+            <article class="card mini-card">
+              <div class="row-between">
+                <h3>Availability</h3>
+                <span class="chip chip-success">5 / 7 ready</span>
+              </div>
+              <div class="avatar-row" id="availability-avatar-row"></div>
+            </article>
+            <article class="card mini-card">
+              <div class="row-between">
+                <h3>Payments</h3>
+                <span class="chip chip-success" id="home-payment-count">6 / 7 paid</span>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-track">
+                  <div class="progress-fill" id="home-payment-progress"></div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="quick-actions">
+            <button class="action-btn" data-go="lineup">Build lineup</button>
+            <button class="action-btn" data-go="availability">Availability</button>
+            <button class="action-btn" data-go="payments">Payments</button>
+            <button class="action-btn" data-go="scout">Scout opponent</button>
+          </div>
+
+          <article class="card">
+            <div class="row-between">
+              <h3>Recent activity</h3>
+              <span class="muted">Live</span>
+            </div>
+            <ul class="activity-list" id="activity-list"></ul>
+          </article>
+        </section>
+
+        <section class="screen" data-screen="team">
+          <header class="top-bar">
+            <h1>Team roster</h1>
+            <button class="pill-btn">+ Add player</button>
+          </header>
+
+          <label class="search">
+            <input id="team-search" type="search" placeholder="Search players" />
+          </label>
+
+          <div id="roster-list" class="stack"></div>
+        </section>
+
+        <section class="screen" data-screen="lineup">
+          <header class="top-bar">
+            <div>
+              <h1>Build lineup</h1>
+              <p class="muted">vs Chalk Breakers</p>
+            </div>
+          </header>
+
+          <article class="card">
+            <div class="row-between">
+              <h3>Team total</h3>
+              <strong id="team-total-text">0 / 23</strong>
+            </div>
+            <div class="progress-track lg">
+              <div class="progress-fill" id="team-total-progress"></div>
+            </div>
+          </article>
+
+          <div id="lineup-player-list" class="stack"></div>
+
+          <div class="sticky-actions">
+            <button class="primary-btn" id="btn-suggestions">Get lineup suggestions</button>
+            <button class="secondary-btn" id="btn-manual-order">Set order manually</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="lineup-suggestions">
+          <header class="top-bar">
+            <h1>Lineup suggestions</h1>
+          </header>
+
+          <div id="suggestion-cards" class="stack"></div>
+        </section>
+
+        <section class="screen" data-screen="lineup-confirmation">
+          <header class="top-bar">
+            <h1>Final lineup</h1>
+          </header>
+
+          <article class="card">
+            <h3 id="final-lineup-title">Selected option</h3>
+            <ol id="final-lineup-list" class="match-order"></ol>
+          </article>
+
+          <div class="sticky-actions">
+            <button class="primary-btn" id="btn-lock-lineup">Lock &amp; notify team</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="chat">
+          <header class="top-bar">
+            <h1>Team chat</h1>
+            <button class="icon-btn" aria-label="Chat settings">⚙</button>
+          </header>
+
+          <article class="card pinned">
+            <h3>Pinned announcement</h3>
+            <p>Tonight at The Cue Room, 7:30 PM. Please arrive by 7:00 for warmup and fees.</p>
+          </article>
+
+          <div id="chat-thread" class="chat-thread"></div>
+
+          <div class="chat-input-wrap">
+            <input id="chat-input" type="text" placeholder="Message team" />
+            <label class="announce-toggle">
+              <input id="post-announcement" type="checkbox" />
+              Announce
+            </label>
+            <button class="primary-btn sm" id="btn-send-chat">Send</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="more">
+          <header class="top-bar">
+            <h1>More</h1>
+          </header>
+          <div class="stack">
+            <button class="list-action" data-go="availability">Availability</button>
+            <button class="list-action" data-go="payments">Payments</button>
+            <button class="list-action" data-go="scout">Opponent scout</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="availability">
+          <header class="top-bar">
+            <div>
+              <h1>Availability</h1>
+              <p class="muted">Feb 14 · The Cue Room</p>
+            </div>
+          </header>
+
+          <div class="chip-row" id="availability-filters"></div>
+
+          <div id="availability-sections" class="stack"></div>
+
+          <div class="sticky-actions">
+            <button class="primary-btn" id="btn-send-reminders">Send reminders</button>
+          </div>
+        </section>
+
+        <section class="screen" data-screen="payments">
+          <header class="top-bar">
+            <h1>Payments</h1>
+          </header>
+
+          <article class="card">
+            <p><strong>Weekly fee:</strong> $35</p>
+            <p id="payments-summary"><strong>Collected:</strong> $0 / $0 · 0 / 0 paid</p>
+          </article>
+
+          <article class="card">
+            <h3>Paid</h3>
+            <div id="paid-list" class="stack tight"></div>
+          </article>
+
+          <article class="card">
+            <div class="row-between">
+              <h3>Unpaid</h3>
+              <button class="pill-btn" id="btn-remind-unpaid">Remind unpaid</button>
+            </div>
+            <div id="unpaid-list" class="stack tight"></div>
+          </article>
+        </section>
+
+        <section class="screen" data-screen="scout">
+          <header class="top-bar">
+            <h1>Opponent scout</h1>
+          </header>
+
+          <label class="search select-wrap">
+            <select id="opponent-select"></select>
+          </label>
+
+          <article class="card" id="opponent-summary"></article>
+
+          <article class="card">
+            <h3>Roster</h3>
+            <div id="opponent-roster" class="stack tight"></div>
+          </article>
+
+          <article class="card">
+            <div class="row-between">
+              <h3>Captain's notes</h3>
+              <button class="pill-btn" id="btn-edit-notes">Edit notes</button>
+            </div>
+            <p id="scout-notes"></p>
+            <textarea id="scout-notes-input" class="hidden" rows="4"></textarea>
+            <button class="primary-btn hidden" id="btn-save-notes">Save notes</button>
+          </article>
+        </section>
+      </main>
+
+      <nav class="tab-bar">
+        <button class="tab active" data-tab="home">
+          <span>⌂</span>
+          Home
+        </button>
+        <button class="tab" data-tab="team">
+          <span>👥</span>
+          Team
+        </button>
+        <button class="tab" data-tab="lineup">
+          <span>☑</span>
+          Lineup
+        </button>
+        <button class="tab" data-tab="chat">
+          <span>💬</span>
+          Chat
+        </button>
+        <button class="tab" data-tab="more">
+          <span>⋯</span>
+          More
+        </button>
+      </nav>
+    </div>
+
+    <div id="sheet-overlay" class="sheet-overlay hidden">
+      <div class="sheet" id="sheet-content"></div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

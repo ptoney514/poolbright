@@ -1,0 +1,81 @@
+import SwiftUI
+import SwiftData
+
+struct OnboardingFlowView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Bindable var appState: AppState
+    @State private var viewModel = OnboardingViewModel()
+    @State private var currentStep = 0
+
+    private let totalSteps = 7
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Progress indicator
+            ProgressIndicatorView(current: currentStep, total: totalSteps)
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.top, Theme.Spacing.sm)
+
+            // Step content
+            TabView(selection: $currentStep) {
+                OnboardingWelcomeView(viewModel: viewModel)
+                    .tag(0)
+                OnboardingNameView(viewModel: viewModel)
+                    .tag(1)
+                OnboardingPoolTypeView(viewModel: viewModel)
+                    .tag(2)
+                OnboardingSurfaceView(viewModel: viewModel)
+                    .tag(3)
+                OnboardingSanitizerView(viewModel: viewModel)
+                    .tag(4)
+                OnboardingVolumeView(viewModel: viewModel)
+                    .tag(5)
+                OnboardingLocationView(viewModel: viewModel)
+                    .tag(6)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .animation(.easeInOut(duration: 0.3), value: currentStep)
+
+            // Navigation buttons
+            HStack(spacing: Theme.Spacing.md) {
+                if currentStep > 0 {
+                    Button {
+                        withAnimation { currentStep -= 1 }
+                    } label: {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Image(systemName: "chevron.left")
+                            Text("Back")
+                        }
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                    }
+                }
+
+                Spacer()
+
+                if currentStep < totalSteps - 1 {
+                    GradientButtonView(title: "Next", fullWidth: false) {
+                        if viewModel.canAdvance(from: currentStep) {
+                            withAnimation { currentStep += 1 }
+                        }
+                    }
+                } else {
+                    GradientButtonView(title: "Get Started", fullWidth: false) {
+                        if viewModel.canAdvance(from: currentStep) {
+                            finishOnboarding()
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.Spacing.xl)
+            .padding(.bottom, Theme.Spacing.xxl)
+        }
+        .background(Theme.Colors.background.ignoresSafeArea())
+    }
+
+    private func finishOnboarding() {
+        let pool = viewModel.createPool(in: modelContext)
+        appState.currentPool = pool
+        appState.hasCompletedOnboarding = true
+    }
+}

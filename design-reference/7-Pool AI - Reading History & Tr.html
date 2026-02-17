@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Reading History | Pool AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" charset="utf-8"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['SF Pro Display', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['SF Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
+                    },
+                    colors: {
+                        'pool-teal': '#0A7EA4',
+                        'pool-teal-dark': '#065A78',
+                        'pool-accent': '#00C9A7',
+                        'pool-bg': '#F0F7FA',
+                        'pool-dark-bg': '#0F172A',
+                        'pool-card-dark': '#1E293B',
+                        'pool-text-primary': '#1A2B3C',
+                        'pool-text-secondary': '#6B8299',
+                        'pool-text-muted': '#A0B4C8',
+                        'pool-border': '#E1EBF0',
+                        'pool-success': '#27AE60',
+                        'pool-warning': '#F5A623',
+                        'pool-error': '#E74C3C',
+                        'bank-dark': '#0B0F19', // Inspired by banking app dark bg
+                        'bank-card': '#151A26', // Inspired by banking app card bg
+                        'bank-accent': '#4F46E5', // Inspired by banking app accent
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(10, 126, 164, 0.08)',
+                        'glow': '0 0 25px rgba(0, 201, 167, 0.4)',
+                        'inner-light': 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)',
+                        'card': '0 10px 30px -5px rgba(0, 0, 0, 0.05)',
+                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+                        'float': '0 20px 40px -10px rgba(0, 0, 0, 0.15)',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                        'pool-gradient': 'linear-gradient(135deg, #0A7EA4 0%, #00C9A7 100%)',
+                        'hero-gradient': 'linear-gradient(180deg, rgba(10, 126, 164, 0.05) 0%, rgba(240, 247, 250, 0) 100%)',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.6s ease-out forwards',
+                        'slide-up': 'slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(30px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                    }
+                }
+            }
+        }
+    </script>
+    <script> window.FontAwesomeConfig = { autoReplaceSvg: 'nest'};</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link href="https://fonts.cdnfonts.com/css/sf-pro-display" rel="stylesheet">
+    <style>
+        /* iOS Safe Area Support */
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 90px);
+        }
+        
+        /* Hide scrollbar */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(229, 231, 235, 0.5);
+        }
+
+        /* Dark Mode Support */
+        @media (prefers-color-scheme: dark) {
+            .glass-panel {
+                background: rgba(15, 23, 42, 0.95);
+                border-bottom-color: rgba(51, 65, 85, 0.3);
+            }
+        }
+
+        /* Chart container styling */
+        .chart-container {
+            position: relative;
+            border-radius: 24px;
+            overflow: hidden;
+        }
+        
+        /* Custom Chip Styling */
+        .value-chip {
+            font-feature-settings: "tnum" on, "lnum" on;
+        }
+
+        /* Smooth scroll behavior */
+        html {
+            scroll-behavior: smooth;
+        }
+        
+        /* Banking app inspired card hover */
+        .reading-card {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .reading-card:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="bg-pool-bg dark:bg-pool-dark-bg text-pool-text-primary dark:text-gray-100 min-h-screen font-sans antialiased selection:bg-pool-accent selection:text-white">
+
+    <!-- Fixed Header with Gradient Background Fade -->
+    <div class="fixed top-0 left-0 right-0 h-32 bg-hero-gradient pointer-events-none z-0"></div>
+    
+    <header class="fixed top-0 left-0 right-0 z-40 glass-panel shadow-sm transition-all duration-300">
+        <div class="px-5 pt-2 pb-3 max-w-2xl mx-auto pt-safe flex items-center justify-between">
+            <div class="flex flex-col">
+                <h1 class="text-[28px] font-bold text-pool-text-primary dark:text-white tracking-tight leading-tight">Reading History</h1>
+                <p class="text-[15px] text-pool-text-secondary dark:text-gray-400 font-medium tracking-wide opacity-90">Track your pool's chemical trends</p>
+            </div>
+            <!-- Export/Share Action (Banking app inspiration) -->
+            <button class="w-10 h-10 rounded-full bg-pool-bg dark:bg-gray-800 flex items-center justify-center text-pool-text-primary dark:text-white hover:bg-gray-200 transition-colors shadow-sm">
+                <i class="fa-solid fa-arrow-up-from-bracket text-sm"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="pt-[100px] px-4 max-w-2xl mx-auto space-y-6 relative z-10">
+        
+        <!-- Trend Chart Card -->
+        <section id="trends-section" class="bg-white dark:bg-pool-card-dark rounded-[24px] shadow-float border border-white/50 dark:border-gray-700/50 overflow-hidden animate-slide-up relative">
+            
+            <!-- Card Header -->
+            <div class="px-6 pt-6 pb-2 flex items-center justify-between">
+                <div>
+                    <h2 class="text-[19px] font-bold text-pool-text-primary dark:text-white tracking-tight">Trends</h2>
+                    <p class="text-xs font-semibold text-pool-text-muted uppercase tracking-wider mt-1">Last 2 Weeks</p>
+                </div>
+                
+                <!-- Legend Pills -->
+                <div class="flex items-center gap-2 bg-pool-bg dark:bg-gray-800/50 p-1 rounded-xl">
+                    <div class="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-700 rounded-lg shadow-sm border border-pool-border dark:border-gray-600">
+                        <div class="w-2.5 h-2.5 rounded-full bg-pool-teal"></div>
+                        <span class="text-[11px] font-bold text-pool-text-primary dark:text-gray-200">FC</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-700 rounded-lg shadow-sm border border-pool-border dark:border-gray-600">
+                        <div class="w-2.5 h-2.5 rounded-full bg-pool-accent"></div>
+                        <span class="text-[11px] font-bold text-pool-text-primary dark:text-gray-200">pH</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Container -->
+            <div class="px-0 pb-4">
+                <div id="trend-chart" class="w-full h-[260px]"></div>
+            </div>
+            
+            <!-- Decorative Banking-style background blur element -->
+            <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-pool-teal/5 rounded-full blur-3xl pointer-events-none"></div>
+        </section>
+
+        <!-- All Readings Section -->
+        <section id="readings-list" class="space-y-4 animate-slide-up" style="animation-delay: 0.1s;">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-[19px] font-bold text-pool-text-primary dark:text-white tracking-tight">All Readings</h2>
+                <div class="flex gap-2">
+                    <button class="w-9 h-9 rounded-full bg-white dark:bg-pool-card-dark border border-pool-border dark:border-gray-700 flex items-center justify-center text-pool-text-secondary shadow-sm active:scale-95 transition-transform">
+                        <i class="fa-solid fa-filter text-xs"></i>
+                    </button>
+                    <button class="w-9 h-9 rounded-full bg-white dark:bg-pool-card-dark border border-pool-border dark:border-gray-700 flex items-center justify-center text-pool-text-secondary shadow-sm active:scale-95 transition-transform">
+                        <i class="fa-solid fa-calendar text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                
+                <!-- Reading Card 1 (Today - Attention) -->
+                <article class="reading-card bg-white dark:bg-pool-card-dark rounded-[20px] shadow-card border border-pool-border dark:border-gray-700 p-5 cursor-pointer relative overflow-hidden group">
+                    <!-- Status Strip -->
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-pool-warning"></div>
+                    
+                    <div class="flex flex-col gap-4 pl-2">
+                        <!-- Top Row: Date & Status -->
+                        <div class="flex items-center justify-between">
+                            <div class="flex flex-col">
+                                <span class="text-[17px] font-bold text-pool-text-primary dark:text-white">Today</span>
+                                <span class="text-xs text-pool-text-muted font-medium">9:44 AM</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="px-2.5 py-1 bg-pool-warning/10 text-pool-warning text-[11px] font-bold uppercase tracking-wider rounded-md border border-pool-warning/20">Attention</span>
+                                <div class="w-8 h-8 rounded-full bg-pool-bg dark:bg-gray-800 flex items-center justify-center text-pool-text-muted group-hover:text-pool-teal group-hover:bg-pool-teal/10 transition-colors">
+                                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Middle Row: Values Grid -->
+                        <div class="grid grid-cols-4 gap-2">
+                            <!-- FC -->
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">FC</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">2.0</span>
+                            </div>
+                            <!-- pH -->
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">pH</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">7.4</span>
+                            </div>
+                            <!-- TA -->
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-gray-50 dark:bg-gray-800/30 border border-transparent dark:border-gray-700/30 opacity-60">
+                                <span class="text-[10px] font-bold text-pool-text-muted uppercase tracking-wider mb-0.5">TA</span>
+                                <span class="text-[15px] font-bold text-pool-text-muted">—</span>
+                            </div>
+                            <!-- CYA -->
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-gray-50 dark:bg-gray-800/30 border border-transparent dark:border-gray-700/30 opacity-60">
+                                <span class="text-[10px] font-bold text-pool-text-muted uppercase tracking-wider mb-0.5">CYA</span>
+                                <span class="text-[15px] font-bold text-pool-text-muted">—</span>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Row: Note -->
+                        <div class="flex items-center gap-2 pt-1 border-t border-gray-100 dark:border-gray-700/50 mt-1">
+                            <i class="fa-solid fa-thumbtack text-pool-text-muted text-xs rotate-45"></i>
+                            <p class="text-[13px] text-pool-text-secondary dark:text-gray-400 font-medium">FC low — added 18oz chlorine</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Reading Card 2 (2 Days Ago - Good) -->
+                <article class="reading-card bg-white dark:bg-pool-card-dark rounded-[20px] shadow-card border border-pool-border dark:border-gray-700 p-5 cursor-pointer relative overflow-hidden group">
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-pool-success"></div>
+                    
+                    <div class="flex flex-col gap-4 pl-2">
+                        <div class="flex items-center justify-between">
+                            <div class="flex flex-col">
+                                <span class="text-[17px] font-bold text-pool-text-primary dark:text-white">Saturday, Jun 12</span>
+                                <span class="text-xs text-pool-text-muted font-medium">10:15 AM</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="px-2.5 py-1 bg-pool-success/10 text-pool-success text-[11px] font-bold uppercase tracking-wider rounded-md border border-pool-success/20">Good</span>
+                                <div class="w-8 h-8 rounded-full bg-pool-bg dark:bg-gray-800 flex items-center justify-center text-pool-text-muted group-hover:text-pool-teal group-hover:bg-pool-teal/10 transition-colors">
+                                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-2">
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">FC</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">3.5</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">pH</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">7.6</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">TA</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">90</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">CYA</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">45</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1 border-t border-gray-100 dark:border-gray-700/50 mt-1">
+                            <i class="fa-solid fa-thumbtack text-pool-text-muted text-xs rotate-45"></i>
+                            <p class="text-[13px] text-pool-text-secondary dark:text-gray-400 font-medium">Crystal clear ✨</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Reading Card 3 (4 Days Ago - Good) -->
+                <article class="reading-card bg-white dark:bg-pool-card-dark rounded-[20px] shadow-card border border-pool-border dark:border-gray-700 p-5 cursor-pointer relative overflow-hidden group">
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-pool-success"></div>
+                    
+                    <div class="flex flex-col gap-4 pl-2">
+                        <div class="flex items-center justify-between">
+                            <div class="flex flex-col">
+                                <span class="text-[17px] font-bold text-pool-text-primary dark:text-white">Tuesday, Jun 8</span>
+                                <span class="text-xs text-pool-text-muted font-medium">5:30 PM</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="px-2.5 py-1 bg-pool-success/10 text-pool-success text-[11px] font-bold uppercase tracking-wider rounded-md border border-pool-success/20">Good</span>
+                                <div class="w-8 h-8 rounded-full bg-pool-bg dark:bg-gray-800 flex items-center justify-center text-pool-text-muted group-hover:text-pool-teal group-hover:bg-pool-teal/10 transition-colors">
+                                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-2">
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">FC</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">4.2</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">pH</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">7.5</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">TA</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">85</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-gray-50 dark:bg-gray-800/30 border border-transparent dark:border-gray-700/30 opacity-60">
+                                <span class="text-[10px] font-bold text-pool-text-muted uppercase tracking-wider mb-0.5">CYA</span>
+                                <span class="text-[15px] font-bold text-pool-text-muted">—</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1 border-t border-gray-100 dark:border-gray-700/50 mt-1">
+                            <i class="fa-solid fa-thumbtack text-pool-text-muted text-xs rotate-45"></i>
+                            <p class="text-[13px] text-pool-text-secondary dark:text-gray-400 font-medium">All levels perfect</p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Reading Card 4 (1 Week Ago - Attention) -->
+                <article class="reading-card bg-white dark:bg-pool-card-dark rounded-[20px] shadow-card border border-pool-border dark:border-gray-700 p-5 cursor-pointer relative overflow-hidden group opacity-90">
+                    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-pool-warning"></div>
+                    
+                    <div class="flex flex-col gap-4 pl-2">
+                        <div class="flex items-center justify-between">
+                            <div class="flex flex-col">
+                                <span class="text-[17px] font-bold text-pool-text-primary dark:text-white">Saturday, Jun 5</span>
+                                <span class="text-xs text-pool-text-muted font-medium">9:00 AM</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="px-2.5 py-1 bg-pool-warning/10 text-pool-warning text-[11px] font-bold uppercase tracking-wider rounded-md border border-pool-warning/20">Attention</span>
+                                <div class="w-8 h-8 rounded-full bg-pool-bg dark:bg-gray-800 flex items-center justify-center text-pool-text-muted group-hover:text-pool-teal group-hover:bg-pool-teal/10 transition-colors">
+                                    <i class="fa-solid fa-chevron-right text-xs"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-2">
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">FC</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">1.0</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">pH</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">7.2</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">TA</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">80</span>
+                            </div>
+                            <div class="flex flex-col items-center p-2 rounded-xl bg-pool-bg dark:bg-gray-800/50 border border-transparent dark:border-gray-700/50">
+                                <span class="text-[10px] font-bold text-pool-text-secondary uppercase tracking-wider mb-0.5">CYA</span>
+                                <span class="text-[15px] font-bold text-pool-text-primary dark:text-white">40</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1 border-t border-gray-100 dark:border-gray-700/50 mt-1">
+                            <i class="fa-solid fa-thumbtack text-pool-text-muted text-xs rotate-45"></i>
+                            <p class="text-[13px] text-pool-text-secondary dark:text-gray-400 font-medium">Heavy rain last night</p>
+                        </div>
+                    </div>
+                </article>
+
+            </div>
+            
+            <!-- Load More Button -->
+            <div class="pt-2 pb-6 flex justify-center">
+                <button class="px-6 py-2.5 bg-white dark:bg-pool-card-dark text-pool-teal font-semibold text-sm rounded-full shadow-sm border border-pool-border dark:border-gray-700 hover:bg-pool-bg transition-colors">
+                    Load previous readings
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-pool-card-dark/95 backdrop-blur-xl border-t border-gray-200 dark:border-gray-800 pb-safe z-50 shadow-[0_-5px_20px_rgba(0,0,0,0.03)]">
+        <div class="flex justify-around items-center px-2 pt-2 pb-2 max-w-md mx-auto h-[80px]">
+            <!-- Home Tab -->
+            <button onclick="window.location.href='#home'" class="flex flex-col items-center gap-1 w-20 group text-pool-text-secondary hover:text-pool-text-primary transition-colors">
+                <div class="relative p-1.5 group-hover:-translate-y-1 transition-transform duration-300">
+                    <i class="fa-solid fa-house text-xl"></i>
+                </div>
+                <span class="text-[10px] font-medium">Home</span>
+            </button>
+            
+            <!-- Tests Tab -->
+            <button onclick="window.location.href='#test'" class="flex flex-col items-center gap-1 w-20 group text-pool-text-secondary hover:text-pool-text-primary transition-colors">
+                <div class="relative p-1.5 group-hover:-translate-y-1 transition-transform duration-300">
+                    <i class="fa-solid fa-flask text-xl"></i>
+                </div>
+                <span class="text-[10px] font-medium">Test</span>
+            </button>
+            
+            <!-- History Tab (Active) -->
+            <button class="flex flex-col items-center gap-1 w-20 group">
+                <div class="relative p-1.5 rounded-2xl bg-pool-bg/80 dark:bg-gray-800 text-pool-teal shadow-sm transition-all duration-300 transform -translate-y-2">
+                    <i class="fa-solid fa-clock-rotate-left text-xl"></i>
+                </div>
+                <span class="text-[10px] font-bold text-pool-teal -mt-1">History</span>
+            </button>
+            
+            <!-- Pool Profile Tab -->
+            <button onclick="window.location.href='#profile'" class="flex flex-col items-center gap-1 w-20 group text-pool-text-secondary hover:text-pool-text-primary transition-colors">
+                <div class="relative p-1.5 group-hover:-translate-y-1 transition-transform duration-300">
+                    <i class="fa-solid fa-water text-xl"></i>
+                </div>
+                <span class="text-[10px] font-medium">Pool</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Chart Script -->
+    <script>
+        window.addEventListener('load', function() {
+            try {
+                const containerId = 'trend-chart';
+                
+                // Data for last 2 weeks
+                const dates = ['Jun 1', 'Jun 3', 'Jun 5', 'Jun 8', 'Jun 10', 'Jun 12', 'Today'];
+                const fcValues = [3.0, 2.8, 1.0, 4.2, 3.8, 3.5, 2.0];
+                const phValues = [7.4, 7.5, 7.2, 7.5, 7.4, 7.6, 7.4];
+
+                const traceFC = {
+                    x: dates,
+                    y: fcValues,
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: 'Free Chlorine',
+                    line: {
+                        color: '#0A7EA4', // pool-teal
+                        width: 3,
+                        shape: 'spline',
+                        smoothing: 1.3
+                    },
+                    marker: {
+                        color: '#FFFFFF',
+                        size: 8,
+                        line: {
+                            color: '#0A7EA4',
+                            width: 2
+                        }
+                    },
+                    hovertemplate: '<b>FC: %{y}</b><extra></extra>'
+                };
+
+                const tracePH = {
+                    x: dates,
+                    y: phValues,
+                    type: 'scatter',
+                    mode: 'lines+markers',
+                    name: 'pH',
+                    line: {
+                        color: '#00C9A7', // pool-accent
+                        width: 3,
+                        shape: 'spline',
+                        dash: 'solid'
+                    },
+                    marker: {
+                        color: '#FFFFFF',
+                        size: 8,
+                        line: {
+                            color: '#00C9A7',
+                            width: 2
+                        }
+                    },
+                    hovertemplate: '<b>pH: %{y}</b><extra></extra>'
+                };
+
+                const layout = {
+                    showlegend: false,
+                    margin: { t: 20, r: 15, b: 30, l: 35 },
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    xaxis: {
+                        showgrid: false,
+                        zeroline: false,
+                        tickfont: {
+                            family: 'SF Pro Display',
+                            size: 11,
+                            color: '#9CA3AF'
+                        },
+                        fixedrange: true
+                    },
+                    yaxis: {
+                        showgrid: true,
+                        gridcolor: 'rgba(226, 232, 240, 0.6)',
+                        gridwidth: 1,
+                        griddash: 'dash',
+                        zeroline: false,
+                        tickfont: {
+                            family: 'SF Pro Display',
+                            size: 11,
+                            color: '#9CA3AF'
+                        },
+                        fixedrange: true
+                    },
+                    hovermode: 'x unified',
+                    hoverlabel: {
+                        bgcolor: '#FFFFFF',
+                        bordercolor: '#E2E8F0',
+                        font: { family: 'SF Pro Display', size: 12 }
+                    }
+                };
+
+                const config = {
+                    responsive: true,
+                    displayModeBar: false,
+                    displaylogo: false,
+                    staticPlot: false
+                };
+
+                Plotly.newPlot(containerId, [traceFC, tracePH], layout, config);
+                
+                // Dark mode adjustment listener
+                const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+                function handleThemeChange(e) {
+                    const isDark = e.matches;
+                    const update = {
+                        'xaxis.tickfont.color': isDark ? '#94A3B8' : '#9CA3AF',
+                        'yaxis.tickfont.color': isDark ? '#94A3B8' : '#9CA3AF',
+                        'yaxis.gridcolor': isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.6)',
+                        'hoverlabel.bgcolor': isDark ? '#1E293B' : '#FFFFFF',
+                        'hoverlabel.bordercolor': isDark ? '#334155' : '#E2E8F0',
+                        'hoverlabel.font.color': isDark ? '#F8FAFC' : '#1E293B'
+                    };
+                    Plotly.relayout(containerId, update);
+                }
+                mediaQuery.addListener(handleThemeChange);
+                // Initial check
+                handleThemeChange(mediaQuery);
+
+            } catch(e) {
+                console.error("Chart loading failed", e);
+                document.getElementById('trend-chart').innerHTML = '<div class="flex items-center justify-center h-full text-sm text-gray-400">Chart unavailable</div>';
+            }
+        });
+    </script>
+</body>
+</html>

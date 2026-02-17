@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to Pool AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['SF Pro Display', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['SF Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
+                    },
+                    colors: {
+                        'pool-teal': '#0A7EA4',
+                        'pool-teal-dark': '#065A78',
+                        'pool-accent': '#00C9A7',
+                        'pool-bg': '#F0F7FA',
+                        'pool-dark-bg': '#0F172A',
+                        'pool-card-dark': '#1E293B',
+                        'pool-text-primary': '#1A2B3C',
+                        'pool-text-dark': '#F8FAFC',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                    }
+                }
+            }
+        }
+    </script>
+    <script> window.FontAwesomeConfig = { autoReplaceSvg: 'nest'};</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <style>
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 72px);
+        }
+        
+        html {
+            scroll-behavior: smooth;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .glass-dark {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+        .animate-float-delayed {
+            animation: float 8s ease-in-out infinite;
+            animation-delay: 2s;
+        }
+
+        @keyframes shine {
+            100% {
+                left: 125%;
+            }
+        }
+    </style>
+    <link href="https://fonts.cdnfonts.com/css/sf-pro-display" rel="stylesheet">
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white min-h-screen overflow-x-hidden flex flex-col items-center justify-center relative font-sans selection:bg-pool-teal selection:text-white">
+
+    <div class="absolute inset-0 overflow-hidden z-0 pointer-events-none">
+        <div class="absolute -top-20 -right-20 w-96 h-96 bg-pool-teal/20 rounded-full blur-3xl opacity-50 dark:opacity-30 animate-float"></div>
+        <div class="absolute -bottom-32 -left-20 w-[30rem] h-[30rem] bg-pool-accent/20 rounded-full blur-3xl opacity-50 dark:opacity-20 animate-float-delayed"></div>
+        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMCwgMCwgMCwgMC4wMykiLz48L3N2Zz4=')] dark:bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wMykiLz48L3N2Zz4=')] opacity-50"></div>
+    </div>
+
+    <main class="relative z-10 w-full max-w-md min-h-screen flex flex-col px-8 py-6">
+        
+        <div class="w-full h-12 flex justify-between items-end pb-2 opacity-0">
+            <span class="text-sm font-semibold">9:41</span>
+            <div class="flex gap-1.5">
+                <div class="w-4 h-4 bg-current rounded-sm"></div>
+                <div class="w-4 h-4 bg-current rounded-sm"></div>
+            </div>
+        </div>
+
+        <div class="flex-1 flex flex-col items-center justify-center -mt-16">
+            
+            <div class="relative mb-10 group">
+                <div class="absolute inset-0 bg-gradient-to-tr from-pool-teal to-pool-accent rounded-[2rem] blur-xl opacity-40 group-hover:opacity-60 transition-opacity duration-500"></div>
+                
+                <div class="relative w-32 h-32 bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-[2rem] shadow-2xl flex items-center justify-center border border-white/50 dark:border-white/10">
+                    <div class="relative w-16 h-16 text-pool-teal dark:text-pool-accent">
+                        <i class="fa-solid fa-droplet text-5xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 drop-shadow-lg"></i>
+                        <i class="fa-solid fa-sparkles text-xl absolute top-0 right-0 text-yellow-400 animate-pulse"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center space-y-4 max-w-xs mx-auto">
+                <h1 class="text-4xl font-bold tracking-tight text-gray-900 dark:text-white leading-tight">
+                    Welcome to <br/>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-pool-teal to-pool-accent">Pool AI</span>
+                </h1>
+                
+                <p class="text-xl font-medium text-gray-600 dark:text-gray-300">
+                    Your AI pool care friend
+                </p>
+                
+                <div class="h-2"></div>
+                
+                <p class="text-base text-gray-500 dark:text-gray-400 leading-relaxed font-normal">
+                    Let's set up your pool — takes about 30 seconds
+                </p>
+            </div>
+
+        </div>
+
+        <div class="w-full pb-4 space-y-6">
+            
+            <button class="group relative w-full flex items-center justify-center py-4 px-6 bg-gradient-to-r from-pool-teal to-pool-accent hover:from-pool-teal-dark hover:to-pool-teal text-white text-lg font-semibold rounded-2xl shadow-lg shadow-pool-teal/20 transform transition-all duration-200 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-pool-teal/30">
+                <span class="mr-2">Get Started</span>
+                <i class="fa-solid fa-arrow-right text-sm transition-transform group-hover:translate-x-1"></i>
+                
+                <div class="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
+                    <div class="absolute top-0 -left-full w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12 group-hover:animate-[shine_1.5s_infinite]"></div>
+                </div>
+            </button>
+
+            <div class="text-center">
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                    Already have an account? 
+                    <a href="#" class="font-semibold text-pool-teal dark:text-pool-accent hover:underline transition-colors">Sign In</a>
+                </p>
+            </div>
+
+            <div class="text-center px-4">
+                <p class="text-[10px] text-gray-400 dark:text-gray-600 leading-tight">
+                    By continuing, you agree to our 
+                    <a href="#" class="underline hover:text-gray-500 dark:hover:text-gray-500">Terms</a> 
+                    and 
+                    <a href="#" class="underline hover:text-gray-500 dark:hover:text-gray-500">Privacy</a>.
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg border-t border-gray-200 dark:border-gray-800 px-6 pb-safe-area z-50">
+        <div class="flex justify-between items-center h-16 max-w-md mx-auto">
+            <a href="#" class="flex flex-col items-center text-pool-teal">
+                <i class="fa-solid fa-house text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">Home</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-vial text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">Test</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-clock-rotate-left text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">History</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-swimming-pool text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">Pool</span>
+            </a>
+        </div>
+    </nav>
+
+    <div id="loading-overlay" class="fixed inset-0 bg-white dark:bg-gray-900 z-50 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="w-12 h-12 border-4 border-pool-teal/30 border-t-pool-teal rounded-full animate-spin"></div>
+    </div>
+
+    <script>
+        document.querySelector('button').addEventListener('click', function() {
+            const btn = this;
+            btn.classList.add('opacity-80');
+            setTimeout(() => {
+                btn.classList.remove('opacity-80');
+            }, 200);
+        });
+    </script>
+</body>
+</html>
