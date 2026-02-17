@@ -5,6 +5,8 @@ import SwiftData
 struct HistoryView: View {
     @Bindable var vm: HistoryViewModel
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var selectedMetric: ChartMetric = .fc
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,19 +17,22 @@ struct HistoryView: View {
                 emptyState
             } else {
                 ScrollView {
-                    VStack(spacing: Theme.Spacing.md) {
-                        // Trend chart
-                        TrendChartView(readings: vm.readings, metric: .fc)
-                        TrendChartView(readings: vm.readings, metric: .ph)
+                    VStack(spacing: Theme.Spacing.lg) {
+                        // Trend chart with metric picker
+                        TrendChartView(readings: vm.readings, metric: selectedMetric)
+
+                        // Metric picker
+                        metricPicker
+
+                        // Card-based reading rows
+                        readingsCards
                     }
                     .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.bottom, Theme.Spacing.xxl)
                 }
-                .frame(maxHeight: 320)
-
-                readingsList
             }
         }
-        .background(Theme.Colors.background)
+        .background(Theme.Colors.adaptiveBackground(colorScheme))
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.large)
         .searchable(text: $vm.searchText, prompt: "Search readings")
@@ -44,9 +49,10 @@ struct HistoryView: View {
                     FilterChip(
                         title: filter.rawValue,
                         icon: filter.icon,
-                        isSelected: vm.selectedFilter == filter
+                        isSelected: vm.selectedFilter == filter,
+                        colorScheme: colorScheme
                     ) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(Theme.Animations.snappy) {
                             vm.selectedFilter = filter
                         }
                     }
@@ -57,32 +63,56 @@ struct HistoryView: View {
         }
     }
 
-    // MARK: - Readings List
+    // MARK: - Metric Picker
 
-    private var readingsList: some View {
-        List {
+    private var metricPicker: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            ForEach(ChartMetric.allCases) { metric in
+                Button {
+                    withAnimation(Theme.Animations.snappy) {
+                        selectedMetric = metric
+                    }
+                } label: {
+                    Text(metric.rawValue.uppercased())
+                        .font(Theme.Typography.caption)
+                        .fontWeight(selectedMetric == metric ? .bold : .medium)
+                        .foregroundStyle(selectedMetric == metric ? .white : Theme.Colors.adaptiveTextSecondary(colorScheme))
+                        .padding(.horizontal, Theme.Spacing.sm)
+                        .padding(.vertical, Theme.Spacing.xs)
+                        .background(
+                            selectedMetric == metric
+                                ? AnyShapeStyle(Theme.Colors.ctaGradient)
+                                : AnyShapeStyle(Theme.Colors.adaptiveCard(colorScheme))
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.sm, style: .continuous))
+                }
+            }
+        }
+    }
+
+    // MARK: - Card-Based Readings
+
+    private var readingsCards: some View {
+        VStack(spacing: Theme.Spacing.sm) {
             ForEach(vm.groupedByDay, id: \.0) { day, readings in
-                Section {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text(day)
+                        .font(Theme.Typography.footnote)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                        .padding(.top, Theme.Spacing.xs)
+
                     ForEach(readings) { reading in
                         NavigationLink {
                             ReadingDetailView(reading: reading)
                         } label: {
-                            ReadingRow(reading: reading)
+                            ReadingCardRow(reading: reading, colorScheme: colorScheme)
                         }
+                        .buttonStyle(.plain)
                     }
-                    .onDelete { offsets in
-                        for index in offsets {
-                            vm.deleteReading(readings[index], context: modelContext)
-                        }
-                    }
-                } header: {
-                    Text(day)
-                        .font(Theme.Typography.footnote)
-                        .foregroundStyle(Theme.Colors.textSecondary)
                 }
             }
         }
-        .listStyle(.plain)
     }
 
     // MARK: - Empty State
@@ -92,63 +122,88 @@ struct HistoryView: View {
             Spacer()
             Image(systemName: "clock.badge.questionmark")
                 .font(.system(size: 48))
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             Text("No readings yet")
                 .font(Theme.Typography.title3)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
             Text("Run your first test to see results here.")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             Spacer()
         }
         .frame(maxWidth: .infinity)
     }
 }
 
-// MARK: - Reading Row
+// MARK: - Reading Card Row (with status color strip)
 
-private struct ReadingRow: View {
+private struct ReadingCardRow: View {
     let reading: Reading
+    let colorScheme: ColorScheme
+
+    private var status: PoolStatus {
+        reading.dosageOutput?.status ?? .good
+    }
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            // Status indicator
-            if let status = reading.dosageOutput?.status {
-                Image(systemName: status.icon)
-                    .foregroundStyle(status.color)
-                    .font(.title3)
-            } else {
-                Image(systemName: "questionmark.circle")
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .font(.title3)
-            }
+        HStack(spacing: 0) {
+            // Left-edge status color strip
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(status.color)
+                .frame(width: 3)
+                .padding(.vertical, Theme.Spacing.xs)
 
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
-                Text(reading.dosageOutput?.summary ?? "Reading recorded")
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                    .lineLimit(1)
+            HStack(spacing: Theme.Spacing.sm) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text(reading.dosageOutput?.summary ?? "Reading recorded")
+                        .font(Theme.Typography.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+                        .lineLimit(1)
 
-                HStack(spacing: Theme.Spacing.sm) {
-                    if let fc = reading.fc {
-                        ChemicalValueCell(label: "FC", value: fc.chemValue, unit: "ppm")
-                    }
-                    if let ph = reading.ph {
-                        ChemicalValueCell(label: "pH", value: ph.chemValue, unit: "")
-                    }
-                    if let ta = reading.ta {
-                        ChemicalValueCell(label: "TA", value: ta.chemValue, unit: "ppm")
+                    HStack(spacing: Theme.Spacing.md) {
+                        if let fc = reading.fc {
+                            miniValue("FC", fc.chemValue)
+                        }
+                        if let ph = reading.ph {
+                            miniValue("pH", ph.chemValue)
+                        }
+                        if let ta = reading.ta {
+                            miniValue("TA", ta.chemValue)
+                        }
                     }
                 }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: Theme.Spacing.xxxs) {
+                    Text(reading.createdAt.formatted(date: .omitted, time: .shortened))
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                }
             }
-
-            Spacer()
-
-            Text(reading.createdAt.timeAgoShort)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+            .padding(.leading, Theme.Spacing.sm)
+            .padding(.trailing, Theme.Spacing.md)
+            .padding(.vertical, Theme.Spacing.sm)
         }
-        .padding(.vertical, Theme.Spacing.xxs)
+        .background(Theme.Colors.adaptiveCard(colorScheme))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
+        .themed(shadow: Theme.Shadows.sm)
+    }
+
+    private func miniValue(_ label: String, _ value: String) -> some View {
+        HStack(spacing: Theme.Spacing.xxxs) {
+            Text(label)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+            Text(value)
+                .font(Theme.Typography.monoCaption)
+                .foregroundStyle(Theme.Colors.poolTeal)
+        }
     }
 }
 
@@ -158,6 +213,7 @@ private struct FilterChip: View {
     let title: String
     let icon: String
     let isSelected: Bool
+    let colorScheme: ColorScheme
     let action: () -> Void
 
     var body: some View {
@@ -170,10 +226,10 @@ private struct FilterChip: View {
             }
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.vertical, Theme.Spacing.xs)
-            .background(isSelected ? Theme.Colors.poolTeal : Theme.Colors.card)
-            .foregroundStyle(isSelected ? .white : Theme.Colors.textPrimary)
+            .background(isSelected ? Theme.Colors.poolTeal : Theme.Colors.adaptiveCard(colorScheme))
+            .foregroundStyle(isSelected ? .white : Theme.Colors.adaptiveTextPrimary(colorScheme))
             .clipShape(Capsule())
-            .themed(shadow: isSelected ? Theme.Shadows.sm : Theme.Shadows.sm)
+            .themed(shadow: Theme.Shadows.sm)
         }
     }
 }

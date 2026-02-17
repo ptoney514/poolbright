@@ -3,6 +3,7 @@ import SwiftUI
 /// Full detail view for a single past reading.
 struct ReadingDetailView: View {
     let reading: Reading
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ScrollView {
@@ -26,7 +27,7 @@ struct ReadingDetailView: View {
             }
             .padding(Theme.Spacing.md)
         }
-        .background(Theme.Colors.background)
+        .background(Theme.Colors.adaptiveBackground(colorScheme))
         .navigationTitle("Reading Details")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -38,7 +39,7 @@ struct ReadingDetailView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(reading.dateFormatted)
                     .font(Theme.Typography.title3)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                 if let status = reading.dosageOutput?.status {
                     StatusBadgeView(status: status)
@@ -53,12 +54,12 @@ struct ReadingDetailView: View {
                         .font(.title)
                     Text(clarity.label)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
                 }
             }
         }
         .padding(Theme.Spacing.md)
-        .cardStyle()
+        .adaptiveCardStyle(colorScheme)
     }
 
     // MARK: - Readings Grid
@@ -70,22 +71,22 @@ struct ReadingDetailView: View {
             GridItem(.flexible())
         ], spacing: Theme.Spacing.sm) {
             if let fc = reading.fc {
-                ReadingCell(label: "Free Chlorine", value: fc.chemValue, unit: "ppm")
+                ReadingCell(label: "Free Chlorine", value: fc.chemValue, unit: "ppm", colorScheme: colorScheme)
             }
             if let ph = reading.ph {
-                ReadingCell(label: "pH", value: ph.chemValue, unit: "")
+                ReadingCell(label: "pH", value: ph.chemValue, unit: "", colorScheme: colorScheme)
             }
             if let ta = reading.ta {
-                ReadingCell(label: "Alkalinity", value: ta.chemValue, unit: "ppm")
+                ReadingCell(label: "Alkalinity", value: ta.chemValue, unit: "ppm", colorScheme: colorScheme)
             }
             if let cya = reading.cya {
-                ReadingCell(label: "CYA", value: cya.chemValue, unit: "ppm")
+                ReadingCell(label: "CYA", value: cya.chemValue, unit: "ppm", colorScheme: colorScheme)
             }
             if let ch = reading.ch {
-                ReadingCell(label: "Calcium", value: ch.chemValue, unit: "ppm")
+                ReadingCell(label: "Calcium", value: ch.chemValue, unit: "ppm", colorScheme: colorScheme)
             }
             if let salt = reading.salt {
-                ReadingCell(label: "Salt", value: salt.chemValue, unit: "ppm")
+                ReadingCell(label: "Salt", value: salt.chemValue, unit: "ppm", colorScheme: colorScheme)
             }
         }
     }
@@ -98,13 +99,13 @@ struct ReadingDetailView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Your Feedback")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                 if let rating = reading.userRating {
                     HStack(spacing: Theme.Spacing.xxxs) {
                         ForEach(1...5, id: \.self) { star in
                             Image(systemName: star <= rating ? "star.fill" : "star")
-                                .foregroundStyle(star <= rating ? Theme.Colors.warning : Theme.Colors.textSecondary)
+                                .foregroundStyle(star <= rating ? Theme.Colors.warning : Theme.Colors.adaptiveTextSecondary(colorScheme))
                         }
                     }
                 }
@@ -112,11 +113,11 @@ struct ReadingDetailView: View {
                 if let feedback = reading.userFeedback {
                     Text(feedback)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
                 }
             }
             .padding(Theme.Spacing.md)
-            .cardStyle()
+            .adaptiveCardStyle(colorScheme)
         }
     }
 
@@ -126,7 +127,7 @@ struct ReadingDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text("Engine v\(reading.engineVersion)")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Theme.Spacing.sm)
@@ -139,23 +140,24 @@ private struct ReadingCell: View {
     let label: String
     let value: String
     let unit: String
+    let colorScheme: ColorScheme
 
     var body: some View {
         VStack(spacing: Theme.Spacing.xxs) {
             Text(label)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             Text(value)
                 .font(Theme.Typography.monoMedium)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
             if !unit.isEmpty {
                 Text(unit)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             }
         }
         .frame(maxWidth: .infinity)
         .padding(Theme.Spacing.sm)
-        .cardStyle()
+        .adaptiveCardStyle(colorScheme)
     }
 }

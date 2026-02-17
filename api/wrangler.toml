@@ -1,0 +1,7 @@
+name = "poolbright-api"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+
+[vars]
+JWT_SECRET = "dev-secret-change-in-production"
+DATABASE_URL = "" # Will be set via wrangler secret

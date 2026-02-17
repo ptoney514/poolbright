@@ -1,35 +1,255 @@
 import Foundation
 
 actor APIClient {
-    let baseURL: String
+    static let shared = APIClient()
 
-    init(baseURL: String = "https://api.poolbright.app") {
+    let baseURL: String
+    private var authToken: String?
+
+    private let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+
+    private let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
+
+    init(baseURL: String = "https://poolbright-api.workers.dev") {
         self.baseURL = baseURL
     }
 
-    // TODO: Phase 2 — implement real API calls to Hono on Cloudflare Workers
+    // MARK: - Token Management
 
-    func fetch<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
-        // Placeholder: Phase 2 will make real network requests
-        throw APIError.notImplemented
+    func setAuthToken(_ token: String) {
+        self.authToken = token
     }
 
-    func post<T: Encodable, R: Decodable>(_ path: String, body: T, as responseType: R.Type) async throws -> R {
-        // Placeholder: Phase 2 will make real network requests
-        throw APIError.notImplemented
+    func clearAuthToken() {
+        self.authToken = nil
     }
+
+    // MARK: - Pool Endpoints
+
+    func fetchPools() async throws -> [APIPool] {
+        try await get("/pools", as: PoolsResponse.self).pools
+    }
+
+    func createPool(_ pool: CreatePoolRequest) async throws -> APIPool {
+        try await post("/pools", body: pool, as: PoolResponse.self).pool
+    }
+
+    // MARK: - Reading Endpoints
+
+    func fetchReadings(poolId: String, page: Int = 1, limit: Int = 20) async throws -> PaginatedReadings {
+        try await get("/pools/\(poolId)/readings?page=\(page)&limit=\(limit)", as: PaginatedReadings.self)
+    }
+
+    func createReading(poolId: String, reading: CreateReadingRequest) async throws -> APIReading {
+        try await post("/pools/\(poolId)/readings", body: reading, as: ReadingResponse.self).reading
+    }
+
+    func updateReading(readingId: String, update: UpdateReadingRequest) async throws -> APIReading {
+        try await put("/readings/\(readingId)", body: update, as: ReadingResponse.self).reading
+    }
+
+    // MARK: - Generic HTTP Methods
+
+    private func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
+        let request = try makeRequest(path: path, method: "GET")
+        return try await execute(request, as: type)
+    }
+
+    private func post<B: Encodable, T: Decodable>(_ path: String, body: B, as type: T.Type) async throws -> T {
+        var request = try makeRequest(path: path, method: "POST")
+        request.httpBody = try encoder.encode(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return try await execute(request, as: type)
+    }
+
+    private func put<B: Encodable, T: Decodable>(_ path: String, body: B, as type: T.Type) async throws -> T {
+        var request = try makeRequest(path: path, method: "PUT")
+        request.httpBody = try encoder.encode(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return try await execute(request, as: type)
+    }
+
+    private func makeRequest(path: String, method: String) throws -> URLRequest {
+        guard let url = URL(string: baseURL + path) else {
+            throw APIError.invalidURL(path)
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        if let token = authToken {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        return request
+    }
+
+    private func execute<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
+        let (data, response) = try await URLSession.shared.data(for: request)
+
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.networkError("Invalid response")
+        }
+
+        guard (200..<300).contains(http.statusCode) else {
+            let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
+            throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
+        }
+
+        do {
+            return try decoder.decode(type, from: data)
+        } catch {
+            throw APIError.decodingError(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Error Types
 
     enum APIError: LocalizedError {
-        case notImplemented
+        case invalidURL(String)
         case networkError(String)
-        case decodingError
+        case serverError(Int, String)
+        case decodingError(String)
+        case unauthorized
 
         var errorDescription: String? {
             switch self {
-            case .notImplemented: "API not yet implemented"
+            case .invalidURL(let path): "Invalid URL: \(path)"
             case .networkError(let msg): msg
-            case .decodingError: "Failed to decode response"
+            case .serverError(let code, let msg): "Server error \(code): \(msg)"
+            case .decodingError(let msg): "Decoding error: \(msg)"
+            case .unauthorized: "Not authorized"
             }
         }
+    }
+}
+
+// MARK: - API DTOs
+
+struct APIPool: Codable {
+    let id: String
+    let userId: String
+    let name: String
+    let volumeGallons: Int
+    let poolType: String
+    let surfaceType: String
+    let sanitizerType: String
+    let locationZip: String?
+    let locationCity: String?
+    let locationState: String?
+    let locationLat: Double?
+    let locationLon: Double?
+    let createdAt: Date?
+    let updatedAt: Date?
+}
+
+struct APIReading: Codable {
+    let id: String
+    let poolId: String
+    let fc: Double?
+    let ph: Double?
+    let ta: Double?
+    let cya: Double?
+    let ch: Double?
+    let tempF: Double?
+    let waterClarity: String?
+    let dosageOutput: [String: AnyCodable]?
+    let userRating: Int?
+    let userFeedback: String?
+    let createdAt: Date?
+    let updatedAt: Date?
+}
+
+struct CreatePoolRequest: Encodable {
+    let name: String
+    let volumeGallons: Int
+    let poolType: String
+    let surfaceType: String
+    let sanitizerType: String
+    let locationZip: String?
+    let locationCity: String?
+    let locationState: String?
+    let locationLat: Double?
+    let locationLon: Double?
+}
+
+struct CreateReadingRequest: Codable {
+    let fc: Double?
+    let ph: Double?
+    let ta: Double?
+    let cya: Double?
+    let ch: Double?
+    let tempF: Double?
+    let waterClarity: String?
+    let dosageOutput: [String: AnyCodable]?
+    let userRating: Int?
+    let userFeedback: String?
+}
+
+struct UpdateReadingRequest: Codable {
+    let userRating: Int?
+    let userFeedback: String?
+}
+
+struct PoolsResponse: Decodable {
+    let pools: [APIPool]
+}
+
+struct PoolResponse: Decodable {
+    let pool: APIPool
+}
+
+struct ReadingResponse: Decodable {
+    let reading: APIReading
+}
+
+struct PaginatedReadings: Decodable {
+    let readings: [APIReading]
+    let pagination: Pagination
+
+    struct Pagination: Decodable {
+        let page: Int
+        let limit: Int
+        let total: Int
+        let totalPages: Int
+    }
+}
+
+struct ErrorResponse: Decodable {
+    let error: String
+    let details: String?
+}
+
+// MARK: - AnyCodable for flexible JSON
+
+struct AnyCodable: Codable {
+    let value: Any
+
+    init(_ value: Any) {
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let int = try? container.decode(Int.self) { value = int }
+        else if let double = try? container.decode(Double.self) { value = double }
+        else if let string = try? container.decode(String.self) { value = string }
+        else if let bool = try? container.decode(Bool.self) { value = bool }
+        else { value = "" }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if let int = value as? Int { try container.encode(int) }
+        else if let double = value as? Double { try container.encode(double) }
+        else if let string = value as? String { try container.encode(string) }
+        else if let bool = value as? Bool { try container.encode(bool) }
     }
 }

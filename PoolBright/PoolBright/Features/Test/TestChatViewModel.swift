@@ -161,6 +161,9 @@ final class TestChatViewModel {
             modelContext.insert(reading)
             try? modelContext.save()
 
+            WidgetDataManager.update(pool: pool, reading: reading)
+            HapticManager.notification(.success)
+
             appendAIMessage(
                 "Here are your results!",
                 dosageOutput: output

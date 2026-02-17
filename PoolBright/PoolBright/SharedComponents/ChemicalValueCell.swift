@@ -5,22 +5,23 @@ struct ChemicalValueCell: View {
     let value: String
     var unit: String = ""
     var status: PoolStatus?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text(label)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxxs) {
                 Text(value)
                     .font(Theme.Typography.monoMedium)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                 if !unit.isEmpty {
                     Text(unit)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
                 }
             }
 
@@ -32,7 +33,7 @@ struct ChemicalValueCell: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.Spacing.sm)
-        .cardStyle()
+        .adaptiveCardStyle(colorScheme)
     }
 }
 

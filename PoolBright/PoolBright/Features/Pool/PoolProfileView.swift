@@ -3,6 +3,7 @@ import SwiftData
 
 struct PoolProfileView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var appState: AppState
     @State private var viewModel = PoolProfileViewModel()
 
@@ -19,7 +20,7 @@ struct PoolProfileView: View {
                 .padding(.horizontal, Theme.Spacing.md)
                 .padding(.bottom, Theme.Spacing.xxl)
             }
-            .background(Theme.Colors.background.ignoresSafeArea())
+            .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
             .navigationTitle("Pool Profile")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
@@ -43,7 +44,7 @@ struct PoolProfileView: View {
                         Button("Cancel") {
                             viewModel.cancelEditing()
                         }
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
                     }
                 }
             }
@@ -76,11 +77,11 @@ struct PoolProfileView: View {
 
                 Text(viewModel.pool?.name ?? "My Pool")
                     .font(Theme.Typography.title)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                 Text(viewModel.pool?.volumeFormatted ?? "--")
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             }
             .padding(.top, Theme.Spacing.md)
 
@@ -99,7 +100,7 @@ struct PoolProfileView: View {
                 detailRow(label: "Created", value: viewModel.createdDateFormatted, icon: "calendar")
             }
             .padding(.vertical, Theme.Spacing.xs)
-            .cardStyle()
+            .adaptiveCardStyle(colorScheme)
 
             // Danger zone
             VStack(spacing: Theme.Spacing.sm) {
@@ -120,11 +121,11 @@ struct PoolProfileView: View {
                     .frame(maxWidth: .infinity)
                     .padding(Theme.Spacing.md)
                     .background(Theme.Colors.error.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
                 }
             }
             .padding(Theme.Spacing.md)
-            .cardStyle()
+            .adaptiveCardStyle(colorScheme)
         }
     }
 
@@ -149,13 +150,13 @@ struct PoolProfileView: View {
 
             Text(label)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
             Spacer()
 
             Text(value)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
         }
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.sm)
@@ -169,13 +170,13 @@ struct PoolProfileView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Pool Name")
                     .font(Theme.Typography.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
                 TextField("Pool name", text: $viewModel.editName)
                     .font(Theme.Typography.body)
                     .padding(Theme.Spacing.md)
-                    .background(Theme.Colors.card)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    .background(Theme.Colors.adaptiveCard(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
                     .themed(shadow: Theme.Shadows.sm)
             }
 
@@ -183,14 +184,14 @@ struct PoolProfileView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Volume (gallons)")
                     .font(Theme.Typography.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
                 TextField("Volume", text: $viewModel.editVolumeText)
                     .font(Theme.Typography.body)
                     .keyboardType(.numberPad)
                     .padding(Theme.Spacing.md)
-                    .background(Theme.Colors.card)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    .background(Theme.Colors.adaptiveCard(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
                     .themed(shadow: Theme.Shadows.sm)
             }
 
@@ -198,7 +199,7 @@ struct PoolProfileView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Pool Type")
                     .font(Theme.Typography.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
                 Picker("Pool Type", selection: $viewModel.editPoolType) {
                     Text("In-Ground").tag("inground")
@@ -211,7 +212,7 @@ struct PoolProfileView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Surface Type")
                     .font(Theme.Typography.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
                 Picker("Surface Type", selection: $viewModel.editSurfaceType) {
                     ForEach(SurfaceType.allCases, id: \.self) { surface in
@@ -225,7 +226,7 @@ struct PoolProfileView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Sanitizer Type")
                     .font(Theme.Typography.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
                 Picker("Sanitizer Type", selection: $viewModel.editSanitizerType) {
                     ForEach(SanitizerType.allCases, id: \.self) { sanitizer in
@@ -239,30 +240,30 @@ struct PoolProfileView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("Location")
                     .font(Theme.Typography.footnote)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
 
                 TextField("Zip Code", text: $viewModel.editLocationZip)
                     .font(Theme.Typography.body)
                     .keyboardType(.numberPad)
                     .padding(Theme.Spacing.md)
-                    .background(Theme.Colors.card)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    .background(Theme.Colors.adaptiveCard(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
                     .themed(shadow: Theme.Shadows.sm)
 
                 HStack(spacing: Theme.Spacing.md) {
                     TextField("City", text: $viewModel.editLocationCity)
                         .font(Theme.Typography.body)
                         .padding(Theme.Spacing.md)
-                        .background(Theme.Colors.card)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                        .background(Theme.Colors.adaptiveCard(colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
                         .themed(shadow: Theme.Shadows.sm)
 
                     TextField("ST", text: $viewModel.editLocationState)
                         .font(Theme.Typography.body)
                         .textInputAutocapitalization(.characters)
                         .padding(Theme.Spacing.md)
-                        .background(Theme.Colors.card)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                        .background(Theme.Colors.adaptiveCard(colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
                         .themed(shadow: Theme.Shadows.sm)
                         .frame(width: 80)
                 }

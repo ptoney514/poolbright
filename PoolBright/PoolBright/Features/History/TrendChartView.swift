@@ -5,12 +5,13 @@ import Charts
 struct TrendChartView: View {
     let readings: [Reading]
     let metric: ChartMetric
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text(metric.label)
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
             if dataPoints.isEmpty {
                 noDataView
@@ -19,20 +20,34 @@ struct TrendChartView: View {
             }
         }
         .padding(Theme.Spacing.md)
-        .cardStyle()
+        .adaptiveCardStyle(colorScheme)
     }
 
     // MARK: - Chart
 
     private var chart: some View {
         Chart(dataPoints) { point in
+            // Area fill under the line -- teal gradient to transparent
+            AreaMark(
+                x: .value("Date", point.date),
+                y: .value(metric.label, point.value)
+            )
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [Theme.Colors.poolTeal.opacity(0.25), Theme.Colors.poolTeal.opacity(0.02)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .interpolationMethod(.catmullRom)
+
             LineMark(
                 x: .value("Date", point.date),
                 y: .value(metric.label, point.value)
             )
             .foregroundStyle(Theme.Colors.poolTeal)
             .interpolationMethod(.catmullRom)
-            .lineStyle(StrokeStyle(lineWidth: 2))
+            .lineStyle(StrokeStyle(lineWidth: 2.5))
 
             PointMark(
                 x: .value("Date", point.date),
@@ -66,7 +81,7 @@ struct TrendChartView: View {
     private var noDataView: some View {
         Text("Not enough data points yet")
             .font(Theme.Typography.subheadline)
-            .foregroundStyle(Theme.Colors.textSecondary)
+            .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             .frame(maxWidth: .infinity, minHeight: 100)
     }
 

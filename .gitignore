@@ -46,6 +46,12 @@ fastlane/test_output
 # Code Injection
 iOSInjectionProject/
 
+# Node
+node_modules/
+
+# Wrangler
+.wrangler/
+
 # Secrets
 *.env
 *.env.*

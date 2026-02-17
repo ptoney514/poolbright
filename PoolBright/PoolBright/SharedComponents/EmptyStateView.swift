@@ -6,6 +6,7 @@ struct EmptyStateView: View {
     let message: String
     var actionTitle: String?
     var action: (() -> Void)?
+    @Environment(\.colorScheme) private var colorScheme
 
     init(
         icon: String = "tray",
@@ -47,11 +48,11 @@ struct EmptyStateView: View {
             VStack(spacing: Theme.Spacing.xs) {
                 Text(title)
                     .font(Theme.Typography.title3)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                 Text(message)
                     .font(Theme.Typography.body)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, Theme.Spacing.xxl)
             }
@@ -64,7 +65,7 @@ struct EmptyStateView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
-        .background(Theme.Colors.background)
+        .background(Theme.Colors.adaptiveBackground(colorScheme))
     }
 }
 

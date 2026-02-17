@@ -4,6 +4,7 @@ import Network
 @MainActor
 @Observable
 final class NetworkMonitor {
+    static let shared = NetworkMonitor()
     var isConnected = true
 
     private let monitor = NWPathMonitor()

@@ -35,6 +35,18 @@ enum ChatState: String, CaseIterable {
         }
     }
 
+    var quickReplies: [String] {
+        switch self {
+        case .askFC: ["3.0", "5.0", "Skip"]
+        case .askPH: ["7.2", "7.4", "7.6", "Skip"]
+        case .askTA: ["80", "100", "120", "Skip"]
+        case .askCYA: ["30", "50", "70", "Skip"]
+        case .askClarity: ["Clear", "Hazy", "Cloudy", "Green"]
+        case .askFeedback: ["1", "2", "3", "4", "5"]
+        default: []
+        }
+    }
+
     var next: ChatState? {
         switch self {
         case .idle: return .askFC
