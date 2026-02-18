@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onboarding - Sanitizer | Pool AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['SF Pro Display', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['SF Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
+                    },
+                    colors: {
+                        'pool-teal': '#0A7EA4',
+                        'pool-teal-dark': '#065A78',
+                        'pool-accent': '#00C9A7',
+                        'pool-bg': '#F0F7FA',
+                        'pool-dark-bg': '#0F172A',
+                        'pool-card-dark': '#1E293B',
+                        'pool-text-primary': '#1A2B3C',
+                        'pool-text-dark': '#F8FAFC',
+                    },
+                    backgroundImage: {
+                        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
+                    }
+                }
+            }
+        }
+    </script>
+    <script> window.FontAwesomeConfig = { autoReplaceSvg: 'nest'};</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link href="https://fonts.cdnfonts.com/css/sf-pro-display" rel="stylesheet">
+    <style>
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 72px);
+        }
+        
+        html {
+            scroll-behavior: smooth;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .glass-dark {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float {
+            animation: float 6s ease-in-out infinite;
+        }
+        .animate-float-delayed {
+            animation: float 8s ease-in-out infinite;
+            animation-delay: 2s;
+        }
+
+        @keyframes shine {
+            100% {
+                left: 125%;
+            }
+        }
+
+        .option-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .option-card.selected {
+            border-color: #0A7EA4;
+            background-color: rgba(10, 126, 164, 0.03);
+            box-shadow: 0 4px 12px rgba(10, 126, 164, 0.15);
+        }
+        
+        .dark .option-card.selected {
+            background-color: rgba(10, 126, 164, 0.15);
+            border-color: #00C9A7;
+        }
+
+        .option-card.selected .radio-outer {
+            border-color: #0A7EA4;
+        }
+        
+        .dark .option-card.selected .radio-outer {
+            border-color: #00C9A7;
+        }
+
+        .option-card.selected .radio-inner {
+            transform: scale(1);
+        }
+
+        #reassurance-message {
+            transition: all 0.4s ease-in-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        
+        #reassurance-message.visible {
+            max-height: 100px;
+            opacity: 1;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white min-h-screen overflow-x-hidden flex flex-col items-center relative font-sans selection:bg-pool-teal selection:text-white">
+
+    <div class="absolute inset-0 overflow-hidden z-0 pointer-events-none">
+        <div class="absolute -top-20 -right-20 w-96 h-96 bg-pool-teal/20 rounded-full blur-3xl opacity-50 dark:opacity-30 animate-float"></div>
+        <div class="absolute -bottom-32 -left-20 w-[30rem] h-[30rem] bg-pool-accent/20 rounded-full blur-3xl opacity-50 dark:opacity-20 animate-float-delayed"></div>
+        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMCwgMCwgMCwgMC4wMykiLz48L3N2Zz4=')] dark:bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9InJnYmEoMjU1LDI1NSwyNTUsMC4wMykiLz48L3N2Zz4=')] opacity-50"></div>
+    </div>
+
+    <main class="relative z-10 w-full max-w-md min-h-screen flex flex-col px-8 py-6">
+        
+        <header class="w-full flex items-center justify-between mb-6">
+            <button onclick="history.back()" class="w-10 h-10 rounded-full bg-white dark:bg-gray-800 shadow-md flex items-center justify-center text-pool-teal dark:text-pool-accent hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-95" aria-label="Go back">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+
+            <div class="flex flex-col items-center">
+                <span class="text-xs font-semibold text-pool-teal dark:text-pool-accent tracking-wide uppercase mb-1">Step 3 of 4</span>
+                <div class="flex space-x-1.5">
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                    <div class="w-8 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
+                </div>
+            </div>
+
+            <div class="w-10"></div>
+        </header>
+
+        <div class="flex-1 flex flex-col overflow-y-auto pb-32">
+            
+            <div class="flex justify-center my-6 relative">
+                <div class="w-48 h-32 relative flex items-center justify-center">
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-32 border border-pool-teal/10 rounded-[40%] animate-pulse"></div>
+                    
+                    <svg viewBox="0 0 200 140" class="w-full h-full drop-shadow-md" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="chemGrad" x1="100" y1="20" x2="100" y2="120" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#0A7EA4" stop-opacity="0.2"/>
+                                <stop offset="1" stop-color="#0A7EA4" stop-opacity="0.05"/>
+                            </linearGradient>
+                        </defs>
+                        
+                        <path d="M70 120H130C135.523 120 140 115.523 140 110V60C140 54.4772 135.523 50 130 50H115V30H120V20H80V30H85V50H70C64.4772 50 60 54.4772 60 60V110C60 115.523 64.4772 120 70 120Z" fill="url(#chemGrad)" stroke="#0A7EA4" stroke-width="2" class="dark:stroke-pool-accent"/>
+                        
+                        <rect x="75" y="70" width="50" height="30" rx="4" fill="white" class="dark:fill-pool-card-dark" stroke="#0A7EA4" stroke-width="1" stroke-opacity="0.3"/>
+                        <path d="M85 80H115" stroke="#0A7EA4" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M85 90H105" stroke="#0A7EA4" stroke-width="2" stroke-linecap="round" stroke-opacity="0.5"/>
+
+                        <circle cx="150" cy="40" r="8" stroke="#00C9A7" stroke-width="2" class="animate-float"/>
+                        <circle cx="165" cy="55" r="5" stroke="#00C9A7" stroke-width="2" class="animate-float-delayed"/>
+                        <circle cx="40" cy="80" r="6" stroke="#0A7EA4" stroke-width="2" class="animate-float"/>
+
+                        <rect x="80" y="20" width="40" height="10" rx="2" fill="#0A7EA4" class="dark:fill-pool-accent"/>
+                    </svg>
+                    
+                    <div class="absolute -right-2 top-0 bg-white dark:bg-gray-800 shadow-md rounded-full px-3 py-1 flex items-center gap-1.5 border border-gray-100 dark:border-gray-700 animate-float" style="animation-duration: 4s;">
+                        <i class="fa-solid fa-flask text-[10px] text-pool-teal dark:text-pool-accent"></i>
+                        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-300">CHEMISTRY</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center mb-8 space-y-2">
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-white tracking-tight">How do you sanitize?</h1>
+                <p class="text-gray-500 dark:text-gray-400 text-base max-w-[280px] mx-auto leading-relaxed">
+                    This helps us recommend the right chemicals for your pool.
+                </p>
+            </div>
+
+            <div class="space-y-4 px-1">
+                
+                <button class="option-card w-full group relative bg-white dark:bg-gray-800 rounded-2xl p-5 border-2 border-transparent hover:border-pool-teal/30 dark:hover:border-pool-accent/30 shadow-md text-left flex items-center justify-between" onclick="selectSanitizer(this, 'chlorine')">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-pool-teal dark:text-pool-accent transition-transform group-hover:scale-110 duration-200">
+                            <i class="fa-solid fa-bottle-droplet text-xl"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-lg text-gray-900 dark:text-white">Chlorine</h3>
+                                <span class="bg-pool-teal/10 dark:bg-pool-accent/10 text-pool-teal dark:text-pool-accent text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wide">POPULAR</span>
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 font-medium">Tablets, liquid, or powder</p>
+                        </div>
+                    </div>
+                    <div class="radio-outer w-6 h-6 rounded-full border-2 border-gray-300 dark:border-gray-600 flex items-center justify-center transition-colors">
+                        <div class="radio-inner w-3 h-3 rounded-full bg-pool-teal dark:bg-pool-accent transform scale-0 transition-transform duration-200"></div>
+                    </div>
+                </button>
+
+                <button class="option-card w-full group relative bg-white dark:bg-gray-800 rounded-2xl p-5 border-2 border-transparent hover:border-pool-teal/30 dark:hover:border-pool-accent/30 shadow-md text-left flex items-center justify-between" onclick="selectSanitizer(this, 'salt')">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-pool-teal dark:text-pool-accent transition-transform group-hover:scale-110 duration-200">
+                            <i class="fa-solid fa-cubes-stacked text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg text-gray-900 dark:text-white">Salt System</h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 font-medium">Saltwater generator (SWG)</p>
+                        </div>
+                    </div>
+                    <div class="radio-outer w-6 h-6 rounded-full border-2 border-gray-300 dark:border-gray-600 flex items-center justify-center transition-colors">
+                        <div class="radio-inner w-3 h-3 rounded-full bg-pool-teal dark:bg-pool-accent transform scale-0 transition-transform duration-200"></div>
+                    </div>
+                </button>
+
+                <button class="option-card w-full group relative bg-white dark:bg-gray-800 rounded-2xl p-5 border-2 border-transparent hover:border-pool-teal/30 dark:hover:border-pool-accent/30 shadow-md text-left flex items-center justify-between" onclick="selectSanitizer(this, 'bromine')">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-pool-teal dark:text-pool-accent transition-transform group-hover:scale-110 duration-200">
+                            <i class="fa-solid fa-atom text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg text-gray-900 dark:text-white">Bromine</h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 font-medium">Common for spas/hot tubs</p>
+                        </div>
+                    </div>
+                    <div class="radio-outer w-6 h-6 rounded-full border-2 border-gray-300 dark:border-gray-600 flex items-center justify-center transition-colors">
+                        <div class="radio-inner w-3 h-3 rounded-full bg-pool-teal dark:bg-pool-accent transform scale-0 transition-transform duration-200"></div>
+                    </div>
+                </button>
+
+                <button class="option-card w-full group relative bg-white dark:bg-gray-800 rounded-2xl p-5 border-2 border-transparent hover:border-pool-teal/30 dark:hover:border-pool-accent/30 shadow-md text-left flex items-center justify-between" onclick="selectSanitizer(this, 'not_sure')">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-gray-50 dark:bg-gray-700 flex items-center justify-center text-gray-400 dark:text-gray-500 transition-transform group-hover:scale-110 duration-200">
+                            <i class="fa-solid fa-question text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg text-gray-900 dark:text-white">Not Sure</h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 font-medium">I'll figure it out later</p>
+                        </div>
+                    </div>
+                    <div class="radio-outer w-6 h-6 rounded-full border-2 border-gray-300 dark:border-gray-600 flex items-center justify-center transition-colors">
+                        <div class="radio-inner w-3 h-3 rounded-full bg-pool-teal dark:bg-pool-accent transform scale-0 transition-transform duration-200"></div>
+                    </div>
+                </button>
+
+                <div id="reassurance-message" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-xl p-4 flex items-start gap-3">
+                    <div class="mt-0.5 text-pool-teal dark:text-pool-accent">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <p class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                        No worries — <span class="font-semibold text-pool-teal dark:text-pool-accent">chlorine</span> is most common. We'll set that as default, and you can change it later in settings.
+                    </p>
+                </div>
+
+            </div>
+            
+            <p class="text-center text-xs text-gray-400 dark:text-gray-500 mt-8 px-8 leading-relaxed">
+                Your sanitizer type determines the target levels for Free Chlorine, pH, and Cyanuric Acid.
+            </p>
+        </div>
+
+        <div class="fixed bottom-[72px] left-0 right-0 p-6 bg-gradient-to-t from-gray-50 dark:from-gray-900 via-gray-50/95 dark:via-gray-900/95 to-transparent z-20">
+            <div class="max-w-md mx-auto w-full">
+                <button id="next-btn" class="group relative w-full flex items-center justify-center py-4 px-6 bg-gradient-to-r from-pool-teal to-pool-accent hover:from-pool-teal-dark hover:to-pool-teal text-white text-lg font-semibold rounded-2xl shadow-lg shadow-pool-teal/20 transform transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none" disabled>
+                    <span class="mr-2">Next</span>
+                    <i class="fa-solid fa-arrow-right text-sm transition-transform group-hover:translate-x-1"></i>
+                    
+                    <div class="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
+                        <div class="absolute top-0 -left-full w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12 group-hover:animate-[shine_1.5s_infinite]"></div>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg border-t border-gray-200 dark:border-gray-800 px-6 pb-safe-area z-50">
+        <div class="flex justify-between items-center h-16 max-w-md mx-auto">
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-house text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">Home</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-vial text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">Test</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-clock-rotate-left text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">History</span>
+            </a>
+            <a href="#" class="flex flex-col items-center text-gray-400 hover:text-pool-teal transition-colors">
+                <i class="fa-solid fa-swimming-pool text-xl"></i>
+                <span class="text-[10px] mt-1 font-medium">Pool</span>
+            </a>
+        </div>
+    </nav>
+
+    <script>
+        let selectedSanitizerType = null;
+        const nextBtn = document.getElementById('next-btn');
+        const reassuranceMessage = document.getElementById('reassurance-message');
+
+        function selectSanitizer(element, value) {
+            document.querySelectorAll('.option-card').forEach(card => {
+                card.classList.remove('selected');
+                const radioInner = card.querySelector('.radio-inner');
+                if (radioInner) radioInner.style.transform = 'scale(0)';
+            });
+
+            element.classList.add('selected');
+            const radioInner = element.querySelector('.radio-inner');
+            if (radioInner) radioInner.style.transform = 'scale(1)';
+
+            selectedSanitizerType = value;
+            
+            if (value === 'not_sure') {
+                reassuranceMessage.classList.add('visible');
+                setTimeout(() => {
+                    reassuranceMessage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 100);
+            } else {
+                reassuranceMessage.classList.remove('visible');
+            }
+
+            checkCompletion();
+        }
+
+        function checkCompletion() {
+            if (selectedSanitizerType) {
+                nextBtn.removeAttribute('disabled');
+                nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                nextBtn.setAttribute('disabled', 'true');
+                nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        nextBtn.addEventListener('click', function() {
+            if (!this.disabled) {
+                this.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+                setTimeout(() => {
+                    console.log('Navigate to next step with:', { sanitizer: selectedSanitizerType });
+                    this.innerHTML = '<span class="mr-2">Next</span><i class="fa-solid fa-arrow-right text-sm"></i>';
+                }, 500);
+            }
+        });
+    </script>
+</body>
+</html>

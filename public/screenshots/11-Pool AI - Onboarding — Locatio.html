@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onboarding - Location | Pool AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['SF Pro Display', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['SF Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
+                    },
+                    colors: {
+                        'pool-teal': '#0A7EA4',
+                        'pool-teal-dark': '#065A78',
+                        'pool-accent': '#00C9A7',
+                        'pool-bg': '#F0F7FA',
+                        'pool-dark-bg': '#0F172A',
+                        'pool-card-dark': '#1E293B',
+                        'pool-text-primary': '#1A2B3C',
+                        'pool-text-dark': '#F8FAFC',
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(10, 126, 164, 0.08)',
+                        'glow': '0 0 15px rgba(10, 126, 164, 0.3)',
+                        'inner-light': 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)',
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.4s ease-out',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'bounce-slight': 'bounceSlight 2s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        bounceSlight: {
+                            '0%, 100%': { transform: 'translateY(-5%)' },
+                            '50%': { transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script> window.FontAwesomeConfig = { autoReplaceSvg: 'nest'};</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link href="https://fonts.cdnfonts.com/css/sf-pro-display" rel="stylesheet">
+    <style>
+        /* iOS Safe Area Support */
+        body {
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(env(safe-area-inset-bottom) + 80px);
+        }
+        
+        /* Hide scrollbar */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Custom selection color */
+        ::selection {
+            background-color: #0A7EA4;
+            color: white;
+        }
+
+        /* Input specific styles */
+        .zip-input {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .zip-input:focus-within {
+            border-color: #0A7EA4;
+            box-shadow: 0 0 0 4px rgba(10, 126, 164, 0.1);
+            transform: translateY(-2px);
+        }
+
+        /* Map pulsing effect */
+        .map-pulse {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: rgba(10, 126, 164, 0.1);
+            animation: mapPulse 2s infinite;
+        }
+
+        .map-pulse:nth-child(2) {
+            animation-delay: 0.5s;
+        }
+
+        @keyframes mapPulse {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { opacity: 0.5; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="bg-pool-bg dark:bg-pool-dark-bg text-pool-text-primary dark:text-pool-text-dark min-h-screen flex flex-col items-center relative font-sans antialiased">
+
+    <!-- Background Decoration -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute -top-[10%] -right-[10%] w-[500px] h-[500px] bg-pool-teal/5 rounded-full blur-3xl"></div>
+        <div class="absolute top-[30%] -left-[10%] w-[300px] h-[300px] bg-pool-accent/5 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-[10%] right-[10%] w-[200px] h-[200px] bg-blue-400/5 rounded-full blur-2xl"></div>
+    </div>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-md flex flex-col h-full relative z-10 px-6">
+        
+        <!-- Header Section -->
+        <header class="pt-6 pb-2 flex items-center justify-between sticky top-0 bg-pool-bg/90 dark:bg-pool-dark-bg/90 backdrop-blur-md z-20 transition-all duration-300">
+            <!-- Back Button -->
+            <button onclick="history.back()" class="w-10 h-10 rounded-full bg-white dark:bg-pool-card-dark shadow-sm flex items-center justify-center text-pool-teal dark:text-pool-accent hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors active:scale-95" aria-label="Go back">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+
+            <!-- Progress Indicator (Step 4/4) -->
+            <div class="flex flex-col items-center">
+                <span class="text-xs font-semibold text-pool-teal dark:text-pool-accent tracking-wide uppercase mb-1">Step 4 of 4</span>
+                <div class="flex space-x-1.5">
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                    <div class="w-8 h-1.5 bg-pool-teal dark:bg-pool-accent rounded-full shadow-[0_0_8px_rgba(10,126,164,0.4)]"></div>
+                </div>
+            </div>
+
+            <!-- Empty div for layout balance -->
+            <div class="w-10"></div>
+        </header>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 flex flex-col overflow-y-auto pb-40 animate-fade-in no-scrollbar" id="main-content">
+            
+            <!-- Illustration Area -->
+            <div class="flex justify-center my-8 relative">
+                <div class="w-48 h-48 relative flex items-center justify-center">
+                    <!-- Pulsing Map Effect -->
+                    <div class="map-pulse"></div>
+                    <div class="map-pulse"></div>
+                    
+                    <!-- Location Illustration SVG -->
+                    <svg viewBox="0 0 200 160" class="w-full h-full drop-shadow-lg transform hover:scale-105 transition-transform duration-500" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="mapGrad" x1="100" y1="20" x2="100" y2="140" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#0A7EA4" stop-opacity="0.1"/>
+                                <stop offset="1" stop-color="#0A7EA4" stop-opacity="0.02"/>
+                            </linearGradient>
+                            <linearGradient id="pinGrad" x1="100" y1="40" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#0A7EA4"/>
+                                <stop offset="1" stop-color="#00C9A7"/>
+                            </linearGradient>
+                        </defs>
+                        
+                        <!-- Abstract Map Base -->
+                        <path d="M40 80L100 50L160 80L100 110L40 80Z" fill="url(#mapGrad)" stroke="#0A7EA4" stroke-width="1" stroke-opacity="0.2"/>
+                        <path d="M40 90L100 120L160 90" stroke="#0A7EA4" stroke-width="1" stroke-opacity="0.1"/>
+                        <path d="M40 100L100 130L160 100" stroke="#0A7EA4" stroke-width="1" stroke-opacity="0.05"/>
+                        
+                        <!-- Map Pin -->
+                        <path d="M100 100C100 100 125 70 125 55C125 41.1929 113.807 30 100 30C86.1929 30 75 41.1929 75 55C75 70 100 100 100 100Z" fill="url(#pinGrad)" class="drop-shadow-lg"/>
+                        <circle cx="100" cy="55" r="12" fill="white" class="dark:fill-pool-card-dark"/>
+                        
+                        <!-- Weather Icon inside Pin -->
+                        <path d="M100 48C102 48 104 50 104 52" stroke="#F5A623" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="100" cy="55" r="4" fill="#F5A623"/>
+                    </svg>
+                    
+                    <!-- Floating Badge -->
+                    <div class="absolute -right-4 top-10 bg-white dark:bg-pool-card-dark shadow-soft rounded-full px-3 py-1 flex items-center gap-1.5 border border-gray-100 dark:border-gray-700 animate-bounce" style="animation-duration: 3s;">
+                        <i class="fa-solid fa-cloud-sun text-[10px] text-amber-500"></i>
+                        <span class="text-[10px] font-bold text-gray-500 dark:text-gray-300">WEATHER</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Title Section -->
+            <div class="text-center mb-8 space-y-2">
+                <h1 class="text-3xl font-bold text-pool-text-primary dark:text-white tracking-tight">Where's your pool?</h1>
+                <p class="text-pool-text-secondary dark:text-gray-400 text-base max-w-[280px] mx-auto leading-relaxed">
+                    We use your location for accurate weather forecasts.
+                </p>
+            </div>
+
+            <!-- Options Stack -->
+            <div class="space-y-6 px-1">
+                
+                <!-- Primary Action: Auto-detect -->
+                <button onclick="autoDetectLocation()" id="auto-detect-btn" class="w-full group relative overflow-hidden bg-gradient-to-br from-pool-teal to-pool-teal-dark hover:from-pool-teal-dark hover:to-pool-teal text-white rounded-2xl p-1 shadow-lg shadow-pool-teal/20 transition-all duration-300 transform active:scale-[0.98]">
+                    <div class="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div class="relative bg-white/5 backdrop-blur-sm rounded-xl p-5 flex items-center justify-between border border-white/10">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center text-white shadow-inner">
+                                <i class="fa-solid fa-location-crosshairs text-xl animate-pulse-slow"></i>
+                            </div>
+                            <div class="text-left">
+                                <h3 class="font-bold text-lg">Auto-detect location</h3>
+                                <p class="text-white/80 text-sm font-medium">Use current GPS position</p>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-white/60 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                </button>
+
+                <!-- Divider -->
+                <div class="flex items-center gap-4 px-4">
+                    <div class="h-px bg-gray-200 dark:bg-gray-700 flex-1"></div>
+                    <span class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Or enter manually</span>
+                    <div class="h-px bg-gray-200 dark:bg-gray-700 flex-1"></div>
+                </div>
+
+                <!-- Secondary Action: Manual Zip Code -->
+                <div class="zip-input bg-white dark:bg-pool-card-dark rounded-2xl p-1.5 border-2 border-transparent shadow-sm">
+                    <div class="flex items-center gap-3 px-4 py-3">
+                        <div class="text-gray-400 dark:text-gray-500">
+                            <i class="fa-solid fa-map-pin text-lg"></i>
+                        </div>
+                        <div class="flex-1">
+                            <label for="zipcode" class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-0.5">Zip Code</label>
+                            <input type="tel" id="zipcode" maxlength="5" placeholder="e.g. 90210" class="w-full bg-transparent border-none p-0 text-lg font-mono font-medium text-pool-text-primary dark:text-white placeholder-gray-300 focus:ring-0 focus:outline-none" oninput="validateZip(this)">
+                        </div>
+                        <div id="zip-status" class="w-6 h-6 flex items-center justify-center rounded-full transition-all opacity-0 scale-0">
+                            <i class="fa-solid fa-check text-xs text-white"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Card -->
+                <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-xl p-4 flex items-start gap-3 animate-slide-up" style="animation-delay: 0.2s;">
+                    <div class="mt-0.5 text-pool-teal dark:text-pool-accent flex-shrink-0">
+                        <i class="fa-solid fa-temperature-arrow-up"></i>
+                    </div>
+                    <p class="text-sm text-pool-text-secondary dark:text-gray-300 leading-relaxed">
+                        Knowing your local weather helps us warn you about <span class="font-semibold text-pool-teal dark:text-pool-accent">chlorine burn-off</span> on hot, sunny days.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Fixed Bottom Action Area (Above Nav) -->
+        <div class="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-pool-bg dark:from-pool-dark-bg via-pool-bg/95 dark:via-pool-dark-bg/95 to-transparent z-20 pb-safe-area">
+            <div class="max-w-md mx-auto w-full">
+                <div id="next-btn-container" class="relative">
+                    <button id="next-btn" class="w-full h-14 bg-gradient-to-r from-pool-teal to-pool-accent hover:from-pool-teal-dark hover:to-pool-teal text-white font-bold text-lg rounded-2xl shadow-lg shadow-pool-teal/25 flex items-center justify-center gap-2 transform transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none" disabled>
+                        <span>Finish Setup</span>
+                        <i class="fa-solid fa-flag-checkered text-sm"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const nextBtn = document.getElementById('next-btn');
+        const zipInput = document.getElementById('zipcode');
+        const zipStatus = document.getElementById('zip-status');
+        const autoDetectBtn = document.getElementById('auto-detect-btn');
+        let locationSet = false;
+
+        function validateZip(input) {
+            // Remove non-numeric characters
+            input.value = input.value.replace(/[^0-9]/g, '');
+            
+            // Check length
+            if (input.value.length === 5) {
+                // Success state
+                zipStatus.classList.remove('bg-red-500', 'opacity-0', 'scale-0');
+                zipStatus.classList.add('bg-green-500', 'opacity-100', 'scale-100');
+                
+                // Visual feedback on input container
+                input.parentElement.parentElement.classList.add('border-pool-teal', 'bg-blue-50', 'dark:bg-blue-900/20');
+                input.parentElement.parentElement.classList.remove('border-transparent');
+                
+                locationSet = true;
+                enableNextButton();
+                
+                // Deselect auto-detect if selected
+                resetAutoDetect();
+            } else {
+                // Reset/Invalid state
+                zipStatus.classList.remove('bg-green-500', 'opacity-100', 'scale-100');
+                zipStatus.classList.add('opacity-0', 'scale-0');
+                
+                input.parentElement.parentElement.classList.remove('border-pool-teal', 'bg-blue-50', 'dark:bg-blue-900/20');
+                input.parentElement.parentElement.classList.add('border-transparent');
+                
+                locationSet = false;
+                disableNextButton();
+            }
+        }
+
+        function autoDetectLocation() {
+            // Visual feedback for loading
+            const icon = autoDetectBtn.querySelector('.fa-location-crosshairs');
+            icon.classList.add('fa-spin');
+            
+            // Simulate API call
+            setTimeout(() => {
+                icon.classList.remove('fa-spin');
+                
+                // Success state styling
+                autoDetectBtn.classList.remove('from-pool-teal', 'to-pool-teal-dark');
+                autoDetectBtn.classList.add('bg-none', 'bg-white', 'dark:bg-pool-card-dark', 'ring-2', 'ring-pool-teal', 'dark:ring-pool-accent');
+                
+                const container = autoDetectBtn.querySelector('.relative');
+                container.classList.remove('bg-white/5');
+                container.classList.add('text-pool-teal', 'dark:text-pool-accent');
+
+                const iconCircle = autoDetectBtn.querySelector('.w-12');
+                iconCircle.classList.remove('bg-white/20', 'text-white');
+                iconCircle.classList.add('bg-pool-teal/10', 'dark:bg-pool-accent/10', 'text-pool-teal', 'dark:text-pool-accent');
+
+                const title = autoDetectBtn.querySelector('h3');
+                const subtitle = autoDetectBtn.querySelector('p');
+                title.textContent = "Location Detected";
+                title.classList.remove('text-white');
+                title.classList.add('text-pool-teal', 'dark:text-pool-accent');
+                subtitle.textContent = "Austin, TX (78701)";
+                subtitle.classList.remove('text-white/80');
+                subtitle.classList.add('text-pool-teal/70', 'dark:text-pool-accent/70');
+                
+                const checkIcon = autoDetectBtn.querySelector('.fa-chevron-right');
+                if(checkIcon) {
+                    checkIcon.classList.remove('fa-chevron-right', 'text-white/60');
+                    checkIcon.classList.add('fa-check', 'text-pool-teal', 'dark:text-pool-accent');
+                }
+                
+                // Clear manual input
+                zipInput.value = '';
+                validateZip(zipInput); // This will clear manual styling
+                
+                locationSet = true;
+                enableNextButton();
+                
+            }, 1200);
+        }
+
+        function resetAutoDetect() {
+            autoDetectBtn.classList.add('from-pool-teal', 'to-pool-teal-dark');
+            autoDetectBtn.classList.remove('bg-none', 'bg-white', 'dark:bg-pool-card-dark', 'ring-2', 'ring-pool-teal', 'dark:ring-pool-accent');
+            
+            const container = autoDetectBtn.querySelector('.relative');
+            container.classList.add('bg-white/5');
+            container.classList.remove('text-pool-teal', 'dark:text-pool-accent');
+
+            const iconCircle = autoDetectBtn.querySelector('.w-12');
+            iconCircle.classList.add('bg-white/20', 'text-white');
+            iconCircle.classList.remove('bg-pool-teal/10', 'dark:bg-pool-accent/10', 'text-pool-teal', 'dark:text-pool-accent');
+
+            const title = autoDetectBtn.querySelector('h3');
+            const subtitle = autoDetectBtn.querySelector('p');
+            title.textContent = "Auto-detect location";
+            title.classList.remove('text-pool-teal', 'dark:text-pool-accent');
+            subtitle.textContent = "Use current GPS position";
+            subtitle.classList.remove('text-pool-teal/70', 'dark:text-pool-accent/70');
+            
+            const checkIcon = autoDetectBtn.querySelector('.fa-check');
+            if(checkIcon) {
+                checkIcon.classList.remove('fa-check', 'text-pool-teal', 'dark:text-pool-accent');
+                checkIcon.classList.add('fa-chevron-right', 'text-white/60');
+            }
+        }
+
+        function enableNextButton() {
+            nextBtn.removeAttribute('disabled');
+            nextBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            nextBtn.classList.add('animate-pulse-slow');
+        }
+
+        function disableNextButton() {
+            nextBtn.setAttribute('disabled', 'true');
+            nextBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            nextBtn.classList.remove('animate-pulse-slow');
+        }
+
+        // Add click handler for next button
+        nextBtn.addEventListener('click', function() {
+            if (!this.disabled) {
+                this.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+                // Simulate loading/saving state
+                setTimeout(() => {
+                    console.log('Setup Complete!');
+                    // In a real app, this would navigate to the Onboarding Complete screen
+                }, 800);
+            }
+        });
+    </script>
+</body>
+</html>
