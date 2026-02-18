@@ -1,59 +1,95 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 /// Guided test chat -- collects readings via a finite-state-machine conversation.
 struct TestChatView: View {
     @Bindable var vm: TestChatViewModel
     @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var isInputFocused: Bool
+    @State private var keyboardHeight: CGFloat = 0
+
+    private let bottomAnchorID = "chat-bottom-anchor"
+    private let tabBarClearance: CGFloat = 64
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Chat messages
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: Theme.Spacing.sm) {
-                        ForEach(vm.messages) { message in
-                            ChatBubbleView(message: message)
-                                .id(message.id)
-                        }
-
-                        if vm.chatState == .generating {
-                            TypingIndicator()
-                                .id("typing")
-                        }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: Theme.Spacing.sm) {
+                    ForEach(vm.messages) { message in
+                        ChatBubbleView(message: message)
+                            .id(message.id)
                     }
-                    .padding(.vertical, Theme.Spacing.md)
+
+                    if vm.chatState == .generating {
+                        TypingIndicator()
+                            .id("typing")
+                    }
+
+                    Color.clear
+                        .frame(height: 1)
+                        .id(bottomAnchorID)
                 }
-                .onChange(of: vm.messages.count) {
-                    withAnimation(.easeOut(duration: 0.3)) {
-                        if vm.chatState == .generating {
-                            proxy.scrollTo("typing", anchor: .bottom)
-                        } else if let last = vm.messages.last {
-                            proxy.scrollTo(last.id, anchor: .bottom)
-                        }
+                .padding(.vertical, Theme.Spacing.md)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                composer
+                    .padding(.bottom, keyboardHeight > 0 ? 0 : tabBarClearance)
+                    .background(.ultraThinMaterial)
+            }
+            .onChange(of: vm.messages.count) {
+                scrollToBottom(proxy)
+            }
+            .onChange(of: vm.chatState) {
+                if vm.isInputDisabled {
+                    isInputFocused = false
+                }
+                scrollToBottom(proxy)
+            }
+            .onChange(of: isInputFocused) {
+                if isInputFocused {
+                    scrollToBottom(proxy)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { notification in
+                keyboardHeight = keyboardHeight(from: notification)
+                if keyboardHeight > 0 {
+                    scrollToBottom(proxy)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                keyboardHeight = 0
+            }
+            .background(Theme.Colors.adaptiveBackground(colorScheme))
+            .navigationTitle("Test My Pool")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isInputFocused = false
                     }
                 }
             }
-
-            // Quick-reply chips
-            if !vm.chatState.quickReplies.isEmpty && !vm.isInputDisabled {
-                quickReplyChips
-            }
-
-            // Glassmorphism input bar
-            inputBar
-        }
-        .background(Theme.Colors.adaptiveBackground(colorScheme))
-        .navigationTitle("Test My Pool")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if vm.messages.isEmpty {
-                vm.startTest()
+            .onAppear {
+                if vm.messages.isEmpty {
+                    vm.startTest()
+                }
             }
         }
     }
 
-    // MARK: - Quick Reply Chips
+    // MARK: - Composer
+
+    private var composer: some View {
+        VStack(spacing: 0) {
+            if !vm.chatState.quickReplies.isEmpty && !vm.isInputDisabled {
+                quickReplyChips
+            }
+            inputBar
+        }
+    }
 
     private var quickReplyChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -62,6 +98,7 @@ struct TestChatView: View {
                     Button {
                         HapticManager.impact(.light)
                         vm.inputText = reply
+                        isInputFocused = false
                         vm.send()
                     } label: {
                         Text(reply)
@@ -100,11 +137,16 @@ struct TestChatView: View {
                     .padding(.vertical, Theme.Spacing.sm)
                     .background(Theme.Colors.adaptiveCard(colorScheme).opacity(0.7))
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.pill, style: .continuous))
+                    .focused($isInputFocused)
                     .disabled(vm.isInputDisabled)
-                    .onSubmit { vm.send() }
+                    .onSubmit {
+                        isInputFocused = false
+                        vm.send()
+                    }
 
                 Button {
                     HapticManager.impact(.medium)
+                    isInputFocused = false
                     vm.send()
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
@@ -119,8 +161,23 @@ struct TestChatView: View {
             }
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.vertical, Theme.Spacing.sm)
-            .background(.ultraThinMaterial)
         }
+    }
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy) {
+        withAnimation(.easeOut(duration: 0.3)) {
+            proxy.scrollTo(bottomAnchorID, anchor: .bottom)
+        }
+    }
+
+    private func keyboardHeight(from notification: Notification) -> CGFloat {
+        guard
+            let keyboardFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        else {
+            return 0
+        }
+        let overlap = UIScreen.main.bounds.maxY - keyboardFrame.minY
+        return max(0, overlap)
     }
 
     private var canSend: Bool {
