@@ -1,13 +1,16 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct MainTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @State private var keyboardHeight: CGFloat = 0
 
     var body: some View {
         @Bindable var appState = appState
+        let hideTabBarForKeyboard = appState.selectedTab == .test && keyboardHeight > 0
 
         ZStack(alignment: .bottom) {
             // Tab content (hidden default tab bar)
@@ -47,7 +50,17 @@ struct MainTabView: View {
             .toolbarVisibility(.hidden, for: .tabBar)
 
             // Custom tab bar overlay
-            CustomTabBar(selectedTab: $appState.selectedTab, colorScheme: colorScheme)
+            if !hideTabBarForKeyboard {
+                CustomTabBar(selectedTab: $appState.selectedTab, colorScheme: colorScheme)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: hideTabBarForKeyboard)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { notification in
+            keyboardHeight = keyboardHeight(from: notification)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardHeight = 0
         }
         .onChange(of: appState.selectedTab) {
             HapticManager.selection()
@@ -62,6 +75,16 @@ struct MainTabView: View {
                 }
             }
         }
+    }
+
+    private func keyboardHeight(from notification: Notification) -> CGFloat {
+        guard
+            let keyboardFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        else {
+            return 0
+        }
+        let overlap = UIScreen.main.bounds.maxY - keyboardFrame.minY
+        return max(0, overlap)
     }
 }
 

@@ -7,6 +7,9 @@ struct HomeView: View {
     @State private var appeared = false
     @Environment(\.colorScheme) private var colorScheme
 
+    private let tabBarClearance: CGFloat = 64
+    private let floatingCTAHeight: CGFloat = 56
+
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
@@ -37,13 +40,13 @@ struct HomeView: View {
                     .padding(.horizontal, Theme.Spacing.md)
                     .offset(y: -44) // Overlap onto the curved header
                 }
-                .padding(.bottom, 100) // Space for floating CTA
+                .padding(.bottom, viewModel.hasReadings ? floatingCTAHeight + tabBarClearance + Theme.Spacing.lg : Theme.Spacing.xl)
             }
             .scrollIndicators(.hidden)
             .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
 
             // Floating "Test My Water" CTA
-            if viewModel.pool != nil {
+            if viewModel.pool != nil && viewModel.hasReadings {
                 floatingCTA
                     .staggeredAppear(index: 4, appeared: appeared)
             }
@@ -298,7 +301,7 @@ struct HomeView: View {
             .themed(shadow: Theme.Shadows.tealGlow)
         }
         .padding(.horizontal, Theme.Spacing.xl)
-        .padding(.bottom, Theme.Spacing.sm)
+        .padding(.bottom, tabBarClearance)
     }
 
     // MARK: - Empty State
