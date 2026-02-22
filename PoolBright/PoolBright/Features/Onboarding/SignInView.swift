@@ -82,6 +82,12 @@ struct SignInView: View {
                 return
             }
 
+            guard let tokenData = credential.identityToken,
+                  let identityToken = String(data: tokenData, encoding: .utf8) else {
+                errorMessage = "Could not retrieve identity token. Please try again."
+                return
+            }
+
             let appleUserId = credential.user
             let email = credential.email
             let fullName = credential.fullName
@@ -96,6 +102,7 @@ struct SignInView: View {
                 do {
                     try await AuthManager.shared.signInWithApple(
                         appleUserId: appleUserId,
+                        identityToken: identityToken,
                         email: email,
                         displayName: displayName.isEmpty ? nil : displayName
                     )
