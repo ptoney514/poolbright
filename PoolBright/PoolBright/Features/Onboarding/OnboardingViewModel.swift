@@ -90,6 +90,7 @@ final class OnboardingViewModel {
         let trimmedState = locationState.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
 
         let pool = Pool(
+            userId: AuthManager.shared.currentUserId,
             name: poolName.trimmingCharacters(in: .whitespacesAndNewlines),
             volumeGallons: volumeGallons,
             poolType: poolType,

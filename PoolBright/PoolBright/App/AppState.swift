@@ -39,6 +39,18 @@ enum Tab: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class AppState {
+    var hasAuthenticated: Bool {
+        get {
+            access(keyPath: \.hasAuthenticated)
+            return UserDefaults.standard.bool(forKey: "hasAuthenticated")
+        }
+        set {
+            withMutation(keyPath: \.hasAuthenticated) {
+                UserDefaults.standard.set(newValue, forKey: "hasAuthenticated")
+            }
+        }
+    }
+
     var hasCompletedOnboarding: Bool {
         get {
             access(keyPath: \.hasCompletedOnboarding)

@@ -85,6 +85,33 @@ struct OnboardingFlowView: View {
                 try modelContext.save()
                 appState.currentPool = pool
                 appState.hasCompletedOnboarding = true
+
+                // Best-effort backend sync for authenticated users
+                if AuthManager.shared.isAuthenticated {
+                    Task.detached {
+                        do {
+                            let request = CreatePoolRequest(
+                                name: pool.name,
+                                volumeGallons: pool.volumeGallons,
+                                poolType: pool.poolType,
+                                surfaceType: pool.surfaceType,
+                                sanitizerType: pool.sanitizerType,
+                                locationZip: pool.locationZip,
+                                locationCity: pool.locationCity,
+                                locationState: pool.locationState,
+                                locationLat: pool.locationLat,
+                                locationLon: pool.locationLon
+                            )
+                            let apiPool = try await APIClient.shared.createPool(request)
+                            await MainActor.run {
+                                pool.serverId = apiPool.id
+                                try? pool.modelContext?.save()
+                            }
+                        } catch {
+                            print("[PoolBright] Backend pool sync failed: \(error.localizedDescription)")
+                        }
+                    }
+                }
             } catch {
                 modelContext.delete(pool)
             }

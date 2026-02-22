@@ -6,7 +6,9 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if appState.hasCompletedOnboarding {
+            if !appState.hasAuthenticated {
+                SignInView()
+            } else if appState.hasCompletedOnboarding {
                 MainTabView()
             } else {
                 OnboardingFlowView(appState: appState)
