@@ -73,23 +73,51 @@ enum WeatherConditionType {
 @Observable
 final class WeatherService {
 
-    static let shared = WeatherService()
-
     var currentConditions: WeatherConditions?
     var lastError: String?
     var isLoading = false
+    private(set) var lastLatitude: Double?
+    private(set) var lastLongitude: Double?
+    private var latestRequestID = UUID()
 
     private let service = WeatherKit.WeatherService.shared
 
-    private init() {}
+    init() {}
+
+    func liveConditions(for latitude: Double, longitude: Double) -> WeatherConditions? {
+        guard isCurrentData(for: latitude, longitude: longitude) else { return nil }
+        return currentConditions
+    }
+
+    func clearCachedConditions() {
+        currentConditions = nil
+        lastError = nil
+        lastLatitude = nil
+        lastLongitude = nil
+        latestRequestID = UUID()
+    }
+
+    private func isCurrentData(for latitude: Double, longitude: Double) -> Bool {
+        guard let lastLatitude, let lastLongitude, currentConditions != nil else {
+            return false
+        }
+
+        let epsilon = 0.0001
+        return abs(lastLatitude - latitude) < epsilon && abs(lastLongitude - longitude) < epsilon
+    }
 
     func fetchWeather(latitude: Double, longitude: Double) async {
+        let requestID = UUID()
+        latestRequestID = requestID
         isLoading = true
         defer { isLoading = false }
+        lastLatitude = latitude
+        lastLongitude = longitude
 
         let location = CLLocation(latitude: latitude, longitude: longitude)
         do {
             let weather = try await service.weather(for: location, including: .current)
+            guard latestRequestID == requestID else { return }
             currentConditions = WeatherConditions(
                 tempF: weather.temperature.converted(to: .fahrenheit).value,
                 humidity: weather.humidity * 100,
@@ -98,6 +126,7 @@ final class WeatherService {
             )
             lastError = nil
         } catch {
+            guard latestRequestID == requestID else { return }
             currentConditions = nil
             lastError = error.localizedDescription
         }

@@ -176,7 +176,13 @@ struct TestChatView: View {
         else {
             return 0
         }
-        let overlap = UIScreen.main.bounds.maxY - keyboardFrame.minY
+        let screenMaxY = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first?
+            .screen
+            .bounds
+            .maxY ?? keyboardFrame.maxY
+        let overlap = screenMaxY - keyboardFrame.minY
         return max(0, overlap)
     }
 

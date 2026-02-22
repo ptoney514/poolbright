@@ -5,3 +5,5 @@ compatibility_date = "2025-12-01"
 [vars]
 JWT_SECRET = "dev-secret-change-in-production"
 DATABASE_URL = "" # Will be set via wrangler secret
+RESEND_FROM_EMAIL = "PoolBright <noreply@example.com>"
+RESET_PASSWORD_URL_BASE = "poolbright://reset-password?token={token}"

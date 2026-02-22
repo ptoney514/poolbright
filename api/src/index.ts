@@ -9,6 +9,9 @@ type Env = {
   Bindings: {
     JWT_SECRET: string;
     DATABASE_URL: string;
+    RESEND_API_KEY: string;
+    RESEND_FROM_EMAIL: string;
+    RESET_PASSWORD_URL_BASE: string;
   };
   Variables: {
     userId: string;

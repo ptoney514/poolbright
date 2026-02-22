@@ -21,6 +21,9 @@ final class OnboardingViewModel {
     var volumeGallons: Int {
         Int(volumeText.filter { $0.isNumber }) ?? 0
     }
+    var minimumVolumeGallons: Int {
+        poolType == "spa" ? 100 : 500
+    }
 
     // MARK: - Location
     var locationZip: String = ""
@@ -31,6 +34,8 @@ final class OnboardingViewModel {
     var nameError: String?
     var volumeError: String?
     var locationError: String?
+    var locationInfoMessage: String?
+    private let geocodingService = GeocodingService.shared
 
     func validateName() -> Bool {
         let trimmed = poolName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,8 +48,8 @@ final class OnboardingViewModel {
     }
 
     func validateVolume() -> Bool {
-        if volumeGallons < 500 {
-            volumeError = "Enter at least 500 gallons"
+        if volumeGallons < minimumVolumeGallons {
+            volumeError = "Enter at least \(minimumVolumeGallons) gallons"
             return false
         }
         if volumeGallons > 100_000 {
@@ -79,17 +84,30 @@ final class OnboardingViewModel {
     }
 
     // MARK: - Save Pool
-    func createPool(in context: ModelContext) -> Pool {
+    func createPool(in context: ModelContext) async -> Pool {
+        let trimmedZip = locationZip.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedCity = locationCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedState = locationState.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+
         let pool = Pool(
             name: poolName.trimmingCharacters(in: .whitespacesAndNewlines),
             volumeGallons: volumeGallons,
             poolType: poolType,
             surfaceType: surfaceType,
             sanitizerType: sanitizerType,
-            locationZip: locationZip.trimmingCharacters(in: .whitespacesAndNewlines),
-            locationCity: locationCity.trimmingCharacters(in: .whitespacesAndNewlines),
-            locationState: locationState.trimmingCharacters(in: .whitespacesAndNewlines)
+            locationZip: trimmedZip,
+            locationCity: trimmedCity,
+            locationState: trimmedState
         )
+
+        if let geocoded = await geocodingService.geocode(zip: trimmedZip, city: trimmedCity, state: trimmedState) {
+            pool.locationLat = geocoded.latitude
+            pool.locationLon = geocoded.longitude
+            locationInfoMessage = "Location verified for live WeatherKit."
+        } else {
+            locationInfoMessage = "Could not verify location yet. You can edit it later in My Pools."
+        }
+
         context.insert(pool)
         return pool
     }

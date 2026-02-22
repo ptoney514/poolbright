@@ -6,6 +6,7 @@ struct OnboardingPoolTypeView: View {
     private let poolTypes: [(value: String, label: String, icon: String, description: String)] = [
         ("inground", "In-Ground", "square.dashed", "Built into the ground with a permanent structure"),
         ("aboveground", "Above-Ground", "square.on.square", "Free-standing pool set on the ground surface"),
+        ("spa", "Hot Tub / Spa", "drop.circle", "Smaller, heated body of water with separate dosing needs"),
     ]
 
     var body: some View {

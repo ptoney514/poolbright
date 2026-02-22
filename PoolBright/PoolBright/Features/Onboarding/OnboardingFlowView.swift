@@ -6,6 +6,7 @@ struct OnboardingFlowView: View {
     @Bindable var appState: AppState
     @State private var viewModel = OnboardingViewModel()
     @State private var currentStep = 0
+    @State private var isFinishing = false
 
     private let totalSteps = 7
 
@@ -60,11 +61,12 @@ struct OnboardingFlowView: View {
                         }
                     }
                 } else {
-                    GradientButtonView(title: "Get Started", fullWidth: false) {
+                    GradientButtonView(title: isFinishing ? "Setting Up..." : "Get Started", fullWidth: false) {
                         if viewModel.canAdvance(from: currentStep) {
                             finishOnboarding()
                         }
                     }
+                    .disabled(isFinishing)
                 }
             }
             .padding(.horizontal, Theme.Spacing.xl)
@@ -74,8 +76,19 @@ struct OnboardingFlowView: View {
     }
 
     private func finishOnboarding() {
-        let pool = viewModel.createPool(in: modelContext)
-        appState.currentPool = pool
-        appState.hasCompletedOnboarding = true
+        guard !isFinishing else { return }
+        isFinishing = true
+
+        Task {
+            let pool = await viewModel.createPool(in: modelContext)
+            do {
+                try modelContext.save()
+                appState.currentPool = pool
+                appState.hasCompletedOnboarding = true
+            } catch {
+                modelContext.delete(pool)
+            }
+            isFinishing = false
+        }
     }
 }

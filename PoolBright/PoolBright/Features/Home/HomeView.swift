@@ -3,62 +3,71 @@ import SwiftData
 
 struct HomeView: View {
     @Bindable var appState: AppState
+    @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HomeViewModel()
+    @State private var weatherService = WeatherService()
+    @State private var weatherAlerts: [WeatherAlert] = []
     @State private var appeared = false
+    @State private var animateHeaderOrb = false
     @Environment(\.colorScheme) private var colorScheme
 
-    private let tabBarClearance: CGFloat = 64
-    private let floatingCTAHeight: CGFloat = 56
+    private let tabBarClearance: CGFloat = 86
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack(spacing: 0) {
-                    // Gradient header with curved bottom
                     gradientHeader
 
-                    // Content below the header -- overlaps the curve
                     VStack(spacing: Theme.Spacing.lg) {
-                        // Glass pool status card (overlaps header)
                         poolStatusCard
                             .staggeredAppear(index: 0, appeared: appeared)
 
+                        weatherReadinessCard
+                            .staggeredAppear(index: 1, appeared: appeared)
+
                         if viewModel.hasReadings {
                             chemistryMiniCards
-                                .staggeredAppear(index: 1, appeared: appeared)
-
-                            aiInsightCard
                                 .staggeredAppear(index: 2, appeared: appeared)
 
-                            actionsSection
+                            aiInsightCard
                                 .staggeredAppear(index: 3, appeared: appeared)
+
+                            actionsSection
+                                .staggeredAppear(index: 4, appeared: appeared)
+
+                            if !recentActivity.isEmpty {
+                                recentActivitySection
+                                    .staggeredAppear(index: 5, appeared: appeared)
+                            }
                         } else {
                             emptyStateSection
-                                .staggeredAppear(index: 1, appeared: appeared)
+                                .staggeredAppear(index: 2, appeared: appeared)
                         }
                     }
                     .padding(.horizontal, Theme.Spacing.md)
-                    .offset(y: -44) // Overlap onto the curved header
+                    .offset(y: -50)
                 }
-                .padding(.bottom, viewModel.hasReadings ? floatingCTAHeight + tabBarClearance + Theme.Spacing.lg : Theme.Spacing.xl)
+                .padding(.bottom, tabBarClearance + Theme.Spacing.lg)
             }
             .scrollIndicators(.hidden)
             .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
-
-            // Floating "Test My Water" CTA
-            if viewModel.pool != nil && viewModel.hasReadings {
-                floatingCTA
-                    .staggeredAppear(index: 4, appeared: appeared)
-            }
         }
         .ignoresSafeArea(edges: .top)
         .onChange(of: appState.currentPool) { _, newPool in
             viewModel.pool = newPool
+            refreshWeather(for: newPool)
         }
         .onAppear {
             viewModel.pool = appState.currentPool
+            refreshWeather(for: appState.currentPool)
+
             withAnimation(Theme.Animations.smooth) {
                 appeared = true
+            }
+
+            withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) {
+                animateHeaderOrb = true
             }
         }
     }
@@ -67,18 +76,32 @@ struct HomeView: View {
 
     private var gradientHeader: some View {
         ZStack(alignment: .bottomLeading) {
-            CurvedBottomShape(curveDepth: 36)
+            CurvedBottomShape(curveDepth: 42)
                 .fill(Theme.Colors.headerGradient)
-                .frame(height: 260)
+                .frame(height: 298)
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                colors: [Theme.Colors.accent.opacity(0.6), .clear],
+                                center: .center,
+                                startRadius: 4,
+                                endRadius: 170
+                            )
+                        )
+                        .frame(width: 220, height: 220)
+                        .offset(x: 70, y: -10)
+                        .scaleEffect(animateHeaderOrb ? 1.12 : 0.92)
+                        .blur(radius: 4)
+                }
 
-            // Pool name and status in header
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("PoolBright")
                     .font(Theme.Typography.caption)
                     .fontWeight(.semibold)
                     .textCase(.uppercase)
                     .tracking(1.2)
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.white.opacity(0.72))
 
                 Text(viewModel.poolName)
                     .font(Theme.Typography.largeTitle)
@@ -87,25 +110,30 @@ struct HomeView: View {
                 HStack(spacing: Theme.Spacing.md) {
                     Label(viewModel.sanitizerLabel, systemImage: "drop.fill")
                         .font(Theme.Typography.footnote)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(.white.opacity(0.82))
 
                     Label(viewModel.lastTestedText, systemImage: "clock")
                         .font(Theme.Typography.footnote)
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(.white.opacity(0.82))
                 }
+
+                Text("Weather-aware chemistry guidance is now built in")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.white.opacity(0.68))
+                    .padding(.top, Theme.Spacing.xxxs)
             }
             .padding(.horizontal, Theme.Spacing.xl)
-            .padding(.bottom, 64)
+            .padding(.bottom, 72)
         }
     }
 
-    // MARK: - Pool Status Card (Glassmorphism)
+    // MARK: - Pool Status Card
 
     private var poolStatusCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("Pool Status")
+                    Text(viewModel.statusCardTitle)
                         .font(Theme.Typography.footnote)
                         .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
                     Text(viewModel.statusSummary)
@@ -115,7 +143,17 @@ struct HomeView: View {
 
                 Spacer()
 
-                StatusBadgeView(status: viewModel.poolStatus)
+                statusBadge
+            }
+
+            if let staleReference = viewModel.staleReferenceText {
+                HStack(spacing: Theme.Spacing.xxs) {
+                    Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90")
+                        .font(.caption)
+                    Text(staleReference)
+                        .font(Theme.Typography.caption)
+                }
+                .foregroundStyle(Theme.Colors.warning)
             }
 
             if !viewModel.whatIsGood.isEmpty {
@@ -137,7 +175,227 @@ struct HomeView: View {
         .glassCard()
     }
 
-    // MARK: - 4-Column Chemistry Mini-Cards
+    @ViewBuilder
+    private var statusBadge: some View {
+        if viewModel.isLatestReadingStale {
+            HStack(spacing: Theme.Spacing.xxs) {
+                Image(systemName: "clock.badge.exclamationmark")
+                    .font(Theme.Typography.caption)
+                Text("Stale")
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.semibold)
+            }
+            .padding(.horizontal, Theme.Spacing.xs)
+            .padding(.vertical, Theme.Spacing.xxs)
+            .background(Theme.Colors.warning.opacity(0.16))
+            .foregroundStyle(Theme.Colors.warning)
+            .clipShape(Capsule())
+        } else {
+            StatusBadgeView(status: viewModel.poolStatus)
+        }
+    }
+
+    // MARK: - WeatherKit-Driven Card
+
+    private var weatherReadinessCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label("Weather Intelligence", systemImage: "cloud.sun.rain.fill")
+                    .font(Theme.Typography.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+
+                Spacer()
+
+                Text(displayWeather?.1 == true ? "LIVE" : "PREVIEW")
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.bold)
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxxs)
+                    .background(.white.opacity(0.24), in: Capsule())
+                    .foregroundStyle(.white)
+            }
+
+            if let weather = displayWeather?.0 {
+                HStack(alignment: .center, spacing: Theme.Spacing.md) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                        Text("\(Int(weather.tempF.rounded()))°")
+                            .font(.system(size: 42, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+
+                        Text("\(weather.condition.displayName) • Humidity \(Int(weather.humidity.rounded()))%")
+                            .font(Theme.Typography.footnote)
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+
+                    Spacer()
+
+                    Image(systemName: weatherSymbol(for: weather.condition))
+                        .font(.system(size: 30, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .symbolEffect(.pulse, options: .repeating, value: weather.condition.displayName)
+                }
+
+                Text(doseAdjustmentCopy(for: weather))
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(.white)
+
+                if !activeWeatherAlerts.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            ForEach(activeWeatherAlerts.prefix(3), id: \.title) { alert in
+                                HStack(spacing: Theme.Spacing.xxs) {
+                                    Image(systemName: alert.icon)
+                                    Text(alert.title)
+                                }
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, Theme.Spacing.sm)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .background(.white.opacity(0.2), in: Capsule())
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("Set a pool location to unlock live WeatherKit dosage guidance.")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+        }
+        .padding(Theme.Spacing.lg)
+        .background(
+            LinearGradient(
+                colors: [Theme.Colors.blueDepth.opacity(0.95), Theme.Colors.azure.opacity(0.95)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
+                .stroke(Theme.Colors.glassStroke.opacity(0.75), lineWidth: 0.8)
+        )
+        .shadow(color: Theme.Colors.midnight.opacity(0.28), radius: 16, x: 0, y: 8)
+    }
+
+    private var displayWeather: (WeatherConditions, Bool)? {
+        guard let pool = viewModel.pool else { return nil }
+
+        if let latitude = pool.locationLat,
+           let longitude = pool.locationLon,
+           let conditions = weatherService.liveConditions(for: latitude, longitude: longitude) {
+            return (conditions, true)
+        }
+
+        return (previewWeather, false)
+    }
+
+    private var previewWeather: WeatherConditions {
+        WeatherConditions(tempF: 84, humidity: 72, condition: .cloudy, uvIndex: 9)
+    }
+
+    private var activeWeatherAlerts: [WeatherAlert] {
+        if !weatherAlerts.isEmpty {
+            return weatherAlerts
+        }
+
+        if let weather = displayWeather?.0 {
+            return WeatherAdvisor.evaluate(weather)
+        }
+
+        return []
+    }
+
+    private func refreshWeather(for pool: Pool?) {
+        weatherAlerts.removeAll()
+
+        guard let pool else {
+            weatherService.clearCachedConditions()
+            return
+        }
+
+        let zip = pool.locationZip.trimmingCharacters(in: .whitespacesAndNewlines)
+        let city = pool.locationCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let state = pool.locationState.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard let latitude = pool.locationLat, let longitude = pool.locationLon else {
+            weatherService.clearCachedConditions()
+
+            let hasLocationInput = !zip.isEmpty || !city.isEmpty || !state.isEmpty
+            guard hasLocationInput else {
+                weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                return
+            }
+
+            let poolID = pool.id
+            Task { @MainActor in
+                guard appState.currentPool?.id == poolID else { return }
+
+                if let geocoded = await GeocodingService.shared.geocode(zip: zip, city: city, state: state) {
+                    pool.locationLat = geocoded.latitude
+                    pool.locationLon = geocoded.longitude
+                    pool.updatedAt = Date()
+                    try? modelContext.save()
+
+                    await weatherService.fetchWeather(latitude: geocoded.latitude, longitude: geocoded.longitude)
+                    guard appState.currentPool?.id == poolID else { return }
+
+                    if let current = weatherService.liveConditions(for: geocoded.latitude, longitude: geocoded.longitude) {
+                        weatherAlerts = WeatherAdvisor.evaluate(current)
+                    } else {
+                        weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                    }
+                } else {
+                    weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                }
+            }
+            return
+        }
+
+        let poolID = pool.id
+        Task { @MainActor in
+            await weatherService.fetchWeather(latitude: latitude, longitude: longitude)
+            guard appState.currentPool?.id == poolID else { return }
+
+            if let current = weatherService.liveConditions(for: latitude, longitude: longitude) {
+                weatherAlerts = WeatherAdvisor.evaluate(current)
+            } else {
+                weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+            }
+        }
+    }
+
+    private func doseAdjustmentCopy(for conditions: WeatherConditions) -> String {
+        if conditions.condition.isRainy {
+            return "Rain risk detected: add roughly 10% chlorine buffer and retest after precipitation."
+        }
+
+        if conditions.uvIndex > 8 {
+            return "High UV day: chlorine burn-off will rise. Plan a quick FC check at sunset."
+        }
+
+        if conditions.tempF > 90 {
+            return "Warm water today increases demand. Keep circulation high through late afternoon."
+        }
+
+        return "Weather looks stable. Keep your normal dosing cadence and verify in 48 hours."
+    }
+
+    private func weatherSymbol(for condition: WeatherConditionType) -> String {
+        switch condition {
+        case .clear: "sun.max.fill"
+        case .cloudy: "cloud.fill"
+        case .rain, .drizzle, .heavyRain: "cloud.rain.fill"
+        case .snow: "cloud.snow.fill"
+        case .thunderstorm: "cloud.bolt.rain.fill"
+        case .foggy: "cloud.fog.fill"
+        case .windy: "wind"
+        case .other: "cloud.sun.fill"
+        }
+    }
+
+    // MARK: - Chemistry Cards
 
     private var chemistryMiniCards: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -277,31 +535,71 @@ struct HomeView: View {
         case .now: Theme.Colors.error
         case .soon: Theme.Colors.warning
         case .routine: Theme.Colors.poolTeal
-        case .monitor: Theme.Colors.textSecondary
+        case .monitor: Theme.Colors.adaptiveTextSecondary(colorScheme)
         }
     }
 
-    // MARK: - Floating CTA
+    // MARK: - Recent Activity
 
-    private var floatingCTA: some View {
-        Button {
-            appState.selectedTab = .test
-        } label: {
-            HStack(spacing: Theme.Spacing.xs) {
-                Image(systemName: "testtube.2")
-                    .font(.system(size: 16, weight: .semibold))
-                Text("Test My Water")
-                    .font(Theme.Typography.headline)
+    private var recentActivity: [PoolActivityItem] {
+        guard let pool = viewModel.pool else { return [] }
+
+        let chemicalItems = pool.chemicalLogs
+            .map { log in
+                PoolActivityItem(
+                    title: "Added \(log.chemicalName)",
+                    subtitle: "\(log.amountFormatted) • \(log.createdAt.timeAgoShort)",
+                    icon: "drop.fill",
+                    date: log.createdAt
+                )
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Theme.Spacing.md)
-            .background(Theme.Colors.ctaGradient)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
-            .themed(shadow: Theme.Shadows.tealGlow)
+
+        let noteItems = pool.notes
+            .map { note in
+                PoolActivityItem(
+                    title: "Note",
+                    subtitle: "\(note.content) • \(note.createdAt.timeAgoShort)",
+                    icon: "note.text",
+                    date: note.createdAt
+                )
+            }
+
+        return (chemicalItems + noteItems)
+            .sorted { $0.date > $1.date }
+            .prefix(3)
+            .map { $0 }
+    }
+
+    private var recentActivitySection: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Recent Activity")
+                .font(Theme.Typography.headline)
+                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+            ForEach(recentActivity) { item in
+                HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+                    Image(systemName: item.icon)
+                        .foregroundStyle(Theme.Colors.poolTeal)
+                        .frame(width: 20, height: 20)
+
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                        Text(item.title)
+                            .font(Theme.Typography.subheadline)
+                            .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                        Text(item.subtitle)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                            .lineLimit(2)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, Theme.Spacing.xs)
+            }
         }
-        .padding(.horizontal, Theme.Spacing.xl)
-        .padding(.bottom, tabBarClearance)
+        .padding(Theme.Spacing.md)
+        .adaptiveCardStyle(colorScheme)
     }
 
     // MARK: - Empty State
@@ -317,6 +615,14 @@ struct HomeView: View {
         }
         .padding(.top, Theme.Spacing.lg)
     }
+}
+
+private struct PoolActivityItem: Identifiable {
+    let id = UUID()
+    let title: String
+    let subtitle: String
+    let icon: String
+    let date: Date
 }
 
 // MARK: - Chemistry Mini Card

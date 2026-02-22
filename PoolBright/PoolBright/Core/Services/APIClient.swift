@@ -34,6 +34,70 @@ actor APIClient {
         self.authToken = nil
     }
 
+    // MARK: - Auth Endpoints
+
+    func signUp(email: String, password: String, displayName: String?) async throws -> AuthResponse {
+        let request = SignUpRequest(
+            email: email,
+            password: password,
+            displayName: displayName
+        )
+        return try await post(
+            "/auth/signup",
+            body: request,
+            as: AuthResponse.self,
+            includeAuthToken: false
+        )
+    }
+
+    func login(email: String, password: String) async throws -> AuthResponse {
+        let request = LoginRequest(email: email, password: password)
+        return try await post(
+            "/auth/login",
+            body: request,
+            as: AuthResponse.self,
+            includeAuthToken: false
+        )
+    }
+
+    func signInWithApple(
+        appleUserId: String,
+        email: String?,
+        displayName: String?
+    ) async throws -> AuthResponse {
+        let request = AppleSignInRequest(
+            appleUserId: appleUserId,
+            email: email,
+            displayName: displayName
+        )
+        return try await post(
+            "/auth/apple",
+            body: request,
+            as: AuthResponse.self,
+            includeAuthToken: false
+        )
+    }
+
+    func requestPasswordReset(email: String) async throws -> AuthMessageResponse {
+        let request = ForgotPasswordRequest(email: email)
+        return try await post(
+            "/auth/forgot-password",
+            body: request,
+            as: AuthMessageResponse.self,
+            includeAuthToken: false
+        )
+    }
+
+    func resetPassword(token: String, newPassword: String) async throws -> AuthResponse {
+        let request = ResetPasswordRequest(token: token, newPassword: newPassword)
+        return try await post(
+            "/auth/reset-password",
+            body: request,
+            as: AuthResponse.self,
+            includeAuthToken: false
+        )
+    }
+
     // MARK: - Pool Endpoints
 
     func fetchPools() async throws -> [APIPool] {
@@ -60,32 +124,50 @@ actor APIClient {
 
     // MARK: - Generic HTTP Methods
 
-    private func get<T: Decodable>(_ path: String, as type: T.Type) async throws -> T {
-        let request = try makeRequest(path: path, method: "GET")
+    private func get<T: Decodable>(
+        _ path: String,
+        as type: T.Type,
+        includeAuthToken: Bool = true
+    ) async throws -> T {
+        let request = try makeRequest(path: path, method: "GET", includeAuthToken: includeAuthToken)
         return try await execute(request, as: type)
     }
 
-    private func post<B: Encodable, T: Decodable>(_ path: String, body: B, as type: T.Type) async throws -> T {
-        var request = try makeRequest(path: path, method: "POST")
+    private func post<B: Encodable, T: Decodable>(
+        _ path: String,
+        body: B,
+        as type: T.Type,
+        includeAuthToken: Bool = true
+    ) async throws -> T {
+        var request = try makeRequest(path: path, method: "POST", includeAuthToken: includeAuthToken)
         request.httpBody = try encoder.encode(body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return try await execute(request, as: type)
     }
 
-    private func put<B: Encodable, T: Decodable>(_ path: String, body: B, as type: T.Type) async throws -> T {
-        var request = try makeRequest(path: path, method: "PUT")
+    private func put<B: Encodable, T: Decodable>(
+        _ path: String,
+        body: B,
+        as type: T.Type,
+        includeAuthToken: Bool = true
+    ) async throws -> T {
+        var request = try makeRequest(path: path, method: "PUT", includeAuthToken: includeAuthToken)
         request.httpBody = try encoder.encode(body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return try await execute(request, as: type)
     }
 
-    private func makeRequest(path: String, method: String) throws -> URLRequest {
+    private func makeRequest(
+        path: String,
+        method: String,
+        includeAuthToken: Bool = true
+    ) throws -> URLRequest {
         guard let url = URL(string: baseURL + path) else {
             throw APIError.invalidURL(path)
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
-        if let token = authToken {
+        if includeAuthToken, let token = authToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         return request
@@ -150,6 +232,12 @@ struct APIPool: Codable {
     let updatedAt: Date?
 }
 
+struct APIUser: Codable {
+    let id: String
+    let email: String?
+    let displayName: String?
+}
+
 struct APIReading: Codable {
     let id: String
     let poolId: String
@@ -198,6 +286,32 @@ struct UpdateReadingRequest: Codable {
     let userFeedback: String?
 }
 
+struct AppleSignInRequest: Encodable {
+    let appleUserId: String
+    let email: String?
+    let displayName: String?
+}
+
+struct SignUpRequest: Encodable {
+    let email: String
+    let password: String
+    let displayName: String?
+}
+
+struct LoginRequest: Encodable {
+    let email: String
+    let password: String
+}
+
+struct ForgotPasswordRequest: Encodable {
+    let email: String
+}
+
+struct ResetPasswordRequest: Encodable {
+    let token: String
+    let newPassword: String
+}
+
 struct PoolsResponse: Decodable {
     let pools: [APIPool]
 }
@@ -220,6 +334,15 @@ struct PaginatedReadings: Decodable {
         let total: Int
         let totalPages: Int
     }
+}
+
+struct AuthResponse: Decodable {
+    let token: String
+    let user: APIUser
+}
+
+struct AuthMessageResponse: Decodable {
+    let message: String
 }
 
 struct ErrorResponse: Decodable {
