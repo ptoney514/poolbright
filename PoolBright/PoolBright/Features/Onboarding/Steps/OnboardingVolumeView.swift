@@ -4,6 +4,10 @@ struct OnboardingVolumeView: View {
     @Bindable var viewModel: OnboardingViewModel
     @FocusState private var isFocused: Bool
 
+    private var isSpa: Bool {
+        viewModel.poolType == "spa"
+    }
+
     var body: some View {
         VStack(spacing: Theme.Spacing.xxl) {
             Spacer()
@@ -13,7 +17,7 @@ struct OnboardingVolumeView: View {
                     .font(.system(size: 48))
                     .foregroundStyle(Theme.Colors.poolTeal)
 
-                Text("Pool Volume")
+                Text(isSpa ? "Water Volume" : "Pool Volume")
                     .font(Theme.Typography.title)
                     .foregroundStyle(Theme.Colors.textPrimary)
 
@@ -25,7 +29,7 @@ struct OnboardingVolumeView: View {
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack {
-                    TextField("e.g. 15000", text: $viewModel.volumeText)
+                    TextField(isSpa ? "e.g. 650" : "e.g. 15000", text: $viewModel.volumeText)
                         .font(Theme.Typography.title3)
                         .keyboardType(.numberPad)
                         .focused($isFocused)
@@ -46,7 +50,11 @@ struct OnboardingVolumeView: View {
                         .padding(.leading, Theme.Spacing.xs)
                 }
 
-                Text("Typical in-ground pool: 10,000 - 20,000 gallons")
+                Text(
+                    isSpa
+                        ? "Typical hot tub: 300 - 900 gallons"
+                        : "Typical in-ground pool: 10,000 - 20,000 gallons"
+                )
                     .font(Theme.Typography.footnote)
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .padding(.leading, Theme.Spacing.xs)

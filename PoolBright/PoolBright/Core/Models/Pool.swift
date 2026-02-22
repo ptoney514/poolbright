@@ -21,6 +21,12 @@ final class Pool {
     @Relationship(deleteRule: .cascade, inverse: \Reading.pool)
     var readings: [Reading] = []
 
+    @Relationship(deleteRule: .cascade, inverse: \ChemicalLog.pool)
+    var chemicalLogs: [ChemicalLog] = []
+
+    @Relationship(deleteRule: .cascade, inverse: \PoolNote.pool)
+    var notes: [PoolNote] = []
+
     init(
         id: UUID = UUID(),
         userId: String = "guest",

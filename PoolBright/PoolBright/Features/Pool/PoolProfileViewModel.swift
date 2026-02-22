@@ -7,6 +7,7 @@ final class PoolProfileViewModel {
     var pool: Pool?
     var isEditing = false
     var showingDeleteConfirmation = false
+    var saveMessage: String?
 
     // Editable fields
     var editName: String = ""
@@ -17,6 +18,7 @@ final class PoolProfileViewModel {
     var editLocationZip: String = ""
     var editLocationCity: String = ""
     var editLocationState: String = ""
+    private let geocodingService = GeocodingService.shared
 
     var editVolumeGallons: Int {
         Int(editVolumeText.filter { $0.isNumber }) ?? 0
@@ -39,19 +41,40 @@ final class PoolProfileViewModel {
         isEditing = false
     }
 
-    func saveEdits() {
+    func saveEdits() async {
         guard let pool else { return }
         let name = editName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, editVolumeGallons >= 500 else { return }
+        let minimumVolume = editPoolType == "spa" ? 100 : 500
+        guard !name.isEmpty, editVolumeGallons >= minimumVolume, editVolumeGallons <= 100_000 else { return }
 
         pool.name = name
         pool.volumeGallons = editVolumeGallons
         pool.poolType = editPoolType
         pool.surfaceType = editSurfaceType.rawValue
         pool.sanitizerType = editSanitizerType.rawValue
-        pool.locationZip = editLocationZip.trimmingCharacters(in: .whitespacesAndNewlines)
-        pool.locationCity = editLocationCity.trimmingCharacters(in: .whitespacesAndNewlines)
-        pool.locationState = editLocationState.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedZip = editLocationZip.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedCity = editLocationCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedState = editLocationState.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        pool.locationZip = trimmedZip
+        pool.locationCity = trimmedCity
+        pool.locationState = trimmedState
+
+        let hasLocationInput = !trimmedZip.isEmpty || !trimmedCity.isEmpty || !trimmedState.isEmpty
+        if hasLocationInput,
+           let geocoded = await geocodingService.geocode(zip: trimmedZip, city: trimmedCity, state: trimmedState) {
+            pool.locationLat = geocoded.latitude
+            pool.locationLon = geocoded.longitude
+            saveMessage = nil
+        } else if hasLocationInput {
+            pool.locationLat = nil
+            pool.locationLon = nil
+            saveMessage = "Saved, but location could not be verified for live WeatherKit yet."
+        } else {
+            pool.locationLat = nil
+            pool.locationLon = nil
+            saveMessage = nil
+        }
+
         pool.updatedAt = Date()
         isEditing = false
     }
@@ -65,7 +88,12 @@ final class PoolProfileViewModel {
 
     // Display helpers
     var poolTypeLabel: String {
-        pool?.poolType == "inground" ? "In-Ground" : "Above-Ground"
+        switch pool?.poolType {
+        case "inground": "In-Ground"
+        case "aboveground": "Above-Ground"
+        case "spa": "Hot Tub / Spa"
+        default: "Custom"
+        }
     }
 
     var readingCount: Int {

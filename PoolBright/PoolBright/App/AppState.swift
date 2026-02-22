@@ -1,10 +1,39 @@
 import SwiftUI
 
-enum Tab: String, CaseIterable {
+enum Tab: String, CaseIterable, Identifiable {
     case home
     case test
-    case history
-    case pool
+    case insights
+    case myPools
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .test: "Test"
+        case .insights: "Insights"
+        case .myPools: "My Pools"
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .home: "house"
+        case .test: "testtube.2"
+        case .insights: "chart.line.uptrend.xyaxis"
+        case .myPools: "square.stack.3d.down.forward"
+        }
+    }
+
+    var selectedIconName: String {
+        switch self {
+        case .home: "house.fill"
+        case .test: "testtube.2"
+        case .insights: "chart.line.uptrend.xyaxis"
+        case .myPools: "square.stack.3d.down.forward.fill"
+        }
+    }
 }
 
 @MainActor

@@ -44,6 +44,13 @@ struct OnboardingLocationView: View {
                             .foregroundStyle(Theme.Colors.error)
                             .padding(.leading, Theme.Spacing.xs)
                     }
+
+                    if let info = viewModel.locationInfoMessage {
+                        Text(info)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.poolTeal)
+                            .padding(.leading, Theme.Spacing.xs)
+                    }
                 }
 
                 HStack(spacing: Theme.Spacing.md) {

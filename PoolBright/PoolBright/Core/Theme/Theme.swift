@@ -3,50 +3,65 @@ import SwiftUI
 enum Theme {
     // MARK: - Colors
     enum Colors {
-        static let poolTeal = Color(hex: "0A7EA4")
-        static let accent = Color(hex: "00C9A7")
+        static let midnight = Color(hex: "04112F")
+        static let blueDepth = Color(hex: "0B2E7A")
+        static let azure = Color(hex: "1A67FF")
+        static let poolTeal = Color(hex: "158CFF")
+        static let accent = Color(hex: "29D2FF")
         static let success = Color(hex: "27AE60")
         static let warning = Color(hex: "F5A623")
         static let error = Color(hex: "E74C3C")
-        static let background = Color(hex: "F0F7FA")
+        static let background = Color(hex: "EDF3FF")
         static let card = Color.white
-        static let textPrimary = Color(hex: "1A2B3C")
-        static let textSecondary = Color(hex: "6B8299")
+        static let textPrimary = Color(hex: "0F214D")
+        static let textSecondary = Color(hex: "5F7298")
 
         // Dark mode variants
-        static let backgroundDark = Color(hex: "0D1B2A")
-        static let cardDark = Color(hex: "1B2838")
-        static let textPrimaryDark = Color(hex: "E8EDF2")
-        static let textSecondaryDark = Color(hex: "8BA3BD")
+        static let backgroundDark = Color(hex: "020916")
+        static let cardDark = Color(hex: "0B1837")
+        static let textPrimaryDark = Color(hex: "E6EEFF")
+        static let textSecondaryDark = Color(hex: "A8B9DA")
+
+        // Glass and overlay
+        static let glassStroke = Color.white.opacity(0.26)
+        static let tabBarOverlay = LinearGradient(
+            colors: [Color.white.opacity(0.18), Color(hex: "0C3FA0").opacity(0.24)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        static let activeTabGradient = LinearGradient(
+            colors: [Color.white.opacity(0.85), Color(hex: "D8E7FF").opacity(0.86)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
 
         // Gradients
         static let headerGradient = LinearGradient(
-            colors: [poolTeal, Color(hex: "0D9BBD")],
+            colors: [midnight, blueDepth, azure],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
 
         static let accentGradient = LinearGradient(
-            colors: [accent, Color(hex: "00E6B8")],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-
-        static let ctaGradient = LinearGradient(
             colors: [poolTeal, accent],
             startPoint: .leading,
             endPoint: .trailing
         )
 
-        // AI Insight gradient -- indigo to purple for AI-powered cards
+        static let ctaGradient = LinearGradient(
+            colors: [Color(hex: "0E4CD4"), poolTeal, accent],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+
+        // Insight gradient
         static let aiGradient = LinearGradient(
-            colors: [Color(hex: "5856D6"), Color(hex: "AF52DE")],
+            colors: [Color(hex: "0C4DFF"), Color(hex: "2EC7FF")],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
 
-        // Teal-tinted shadow color for glassmorphism
-        static let tealShadow = poolTeal.opacity(0.18)
+        static let tealShadow = azure.opacity(0.2)
 
         // Adaptive helpers -- pick light/dark based on colorScheme
         static func adaptiveBackground(_ scheme: ColorScheme) -> Color {

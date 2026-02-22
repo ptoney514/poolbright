@@ -15,6 +15,35 @@ type Env = {
 
 const poolRoutes = new Hono<Env>();
 
+function readString(
+  body: Record<string, unknown>,
+  key: string,
+  snakeKey?: string
+): string | null {
+  const value = body[key] ?? (snakeKey ? body[snakeKey] : undefined);
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function readNumber(
+  body: Record<string, unknown>,
+  key: string,
+  snakeKey?: string
+): number | null {
+  const value = body[key] ?? (snakeKey ? body[snakeKey] : undefined);
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === "string" && value.trim().length > 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 // GET /pools — list all pools for authenticated user
 poolRoutes.get("/", async (c) => {
   const userId = c.get("userId");
@@ -31,20 +60,25 @@ poolRoutes.get("/", async (c) => {
 // POST /pools — create a new pool
 poolRoutes.post("/", async (c) => {
   const userId = c.get("userId");
-  const body = await c.req.json<{
-    name: string;
-    volumeGallons: number;
-    poolType?: string;
-    surfaceType?: string;
-    sanitizerType?: string;
-    locationZip?: string;
-    locationCity?: string;
-    locationState?: string;
-    locationLat?: number;
-    locationLon?: number;
-  }>();
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json<Record<string, unknown>>();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
 
-  if (!body.name || !body.volumeGallons) {
+  const name = readString(body, "name");
+  const volumeGallons = readNumber(body, "volumeGallons", "volume_gallons");
+  const poolType = readString(body, "poolType", "pool_type");
+  const surfaceType = readString(body, "surfaceType", "surface_type");
+  const sanitizerType = readString(body, "sanitizerType", "sanitizer_type");
+  const locationZip = readString(body, "locationZip", "location_zip");
+  const locationCity = readString(body, "locationCity", "location_city");
+  const locationState = readString(body, "locationState", "location_state");
+  const locationLat = readNumber(body, "locationLat", "location_lat");
+  const locationLon = readNumber(body, "locationLon", "location_lon");
+
+  if (!name || volumeGallons === null || volumeGallons <= 0) {
     return c.json({ error: "name and volumeGallons are required" }, 400);
   }
 
@@ -54,16 +88,16 @@ poolRoutes.post("/", async (c) => {
     .insert(pools)
     .values({
       userId,
-      name: body.name,
-      volumeGallons: body.volumeGallons,
-      poolType: body.poolType ?? "inground",
-      surfaceType: body.surfaceType ?? "plaster",
-      sanitizerType: body.sanitizerType ?? "chlorine",
-      locationZip: body.locationZip ?? null,
-      locationCity: body.locationCity ?? null,
-      locationState: body.locationState ?? null,
-      locationLat: body.locationLat ?? null,
-      locationLon: body.locationLon ?? null,
+      name,
+      volumeGallons: Math.round(volumeGallons),
+      poolType: poolType ?? "inground",
+      surfaceType: surfaceType ?? "plaster",
+      sanitizerType: sanitizerType ?? "chlorine",
+      locationZip: locationZip ?? null,
+      locationCity: locationCity ?? null,
+      locationState: locationState ?? null,
+      locationLat: locationLat ?? null,
+      locationLon: locationLon ?? null,
     })
     .returning();
 

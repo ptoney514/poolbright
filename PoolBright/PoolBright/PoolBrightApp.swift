@@ -10,6 +10,6 @@ struct PoolBrightApp: App {
             ContentView()
                 .environment(appState)
         }
-        .modelContainer(for: [Pool.self, Reading.self, MutationRecord.self])
+        .modelContainer(for: [Pool.self, Reading.self, MutationRecord.self, ChemicalLog.self, PoolNote.self])
     }
 }

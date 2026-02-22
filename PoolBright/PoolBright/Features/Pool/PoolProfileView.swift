@@ -27,7 +27,9 @@ struct PoolProfileView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     if viewModel.isEditing {
                         Button("Save") {
-                            viewModel.saveEdits()
+                            Task {
+                                await viewModel.saveEdits()
+                            }
                         }
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.poolTeal)
@@ -68,7 +70,7 @@ struct PoolProfileView: View {
     // MARK: - Profile Display
 
     private var profileDisplay: some View {
-        VStack(spacing: Theme.Spacing.lg) {
+            VStack(spacing: Theme.Spacing.lg) {
             // Pool header
             VStack(spacing: Theme.Spacing.sm) {
                 Image(systemName: "water.waves")
@@ -126,6 +128,13 @@ struct PoolProfileView: View {
             }
             .padding(Theme.Spacing.md)
             .adaptiveCardStyle(colorScheme)
+
+            if let message = viewModel.saveMessage {
+                Text(message)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -204,6 +213,7 @@ struct PoolProfileView: View {
                 Picker("Pool Type", selection: $viewModel.editPoolType) {
                     Text("In-Ground").tag("inground")
                     Text("Above-Ground").tag("aboveground")
+                    Text("Hot Tub / Spa").tag("spa")
                 }
                 .pickerStyle(.segmented)
             }

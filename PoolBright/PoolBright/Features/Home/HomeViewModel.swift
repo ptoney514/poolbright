@@ -6,6 +6,7 @@ import SwiftData
 final class HomeViewModel {
     var pool: Pool?
     var showingTestSheet = false
+    private let readingFreshnessHours: Double = 48
 
     var poolName: String {
         pool?.name ?? "My Pool"
@@ -35,20 +36,44 @@ final class HomeViewModel {
         return reading.createdAt.timeAgoShort
     }
 
+    var isLatestReadingStale: Bool {
+        guard let reading = latestReading else { return false }
+        return Date().timeIntervalSince(reading.createdAt) > readingFreshnessHours * 3600
+    }
+
+    var statusCardTitle: String {
+        isLatestReadingStale ? "Last Reading" : "Pool Status"
+    }
+
+    var staleReferenceText: String? {
+        guard let reading = latestReading, isLatestReadingStale else { return nil }
+        return "Captured \(reading.createdAt.timeAgoShort)"
+    }
+
     var poolStatus: PoolStatus {
         latestReading?.dosageOutput?.status ?? .good
     }
 
     var statusSummary: String {
-        latestReading?.dosageOutput?.summary ?? "Test your water to see your pool's status."
+        guard let reading = latestReading else {
+            return "Test your water to see your pool's status."
+        }
+
+        if isLatestReadingStale {
+            return "Last analysis is from \(reading.createdAt.relativeDescription). Run a fresh test for current recommendations."
+        }
+
+        return reading.dosageOutput?.summary ?? "Test your water to see your pool's status."
     }
 
     var pendingActions: [DosageAction] {
-        latestReading?.dosageOutput?.actions ?? []
+        guard !isLatestReadingStale else { return [] }
+        return latestReading?.dosageOutput?.actions ?? []
     }
 
     var whatIsGood: [String] {
-        latestReading?.dosageOutput?.whatIsGood ?? []
+        guard !isLatestReadingStale else { return [] }
+        return latestReading?.dosageOutput?.whatIsGood ?? []
     }
 
     // Quick-access chemical values
