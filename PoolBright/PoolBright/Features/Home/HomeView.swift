@@ -445,36 +445,44 @@ struct HomeView: View {
     // MARK: - AI Insight Card
 
     private var aiInsightCard: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 24, weight: .medium))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(.white.opacity(0.2))
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
-
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text("AI Insight")
-                    .font(Theme.Typography.footnote)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.white.opacity(0.8))
-
-                Text(viewModel.statusSummary)
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
+        Button {
+            HapticManager.impact(.light)
+            withAnimation(Theme.Animations.snappy) {
+                appState.selectedTab = .insights
             }
+        } label: {
+            HStack(spacing: Theme.Spacing.md) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.2))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
 
-            Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("AI Insight")
+                        .font(Theme.Typography.footnote)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white.opacity(0.8))
 
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.6))
+                    Text(viewModel.statusSummary)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            .padding(Theme.Spacing.md)
+            .background(Theme.Colors.aiGradient)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
+            .themed(shadow: Theme.Shadows.md)
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.Colors.aiGradient)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
-        .themed(shadow: Theme.Shadows.md)
+        .buttonStyle(.plain)
     }
 
     // MARK: - Actions Section

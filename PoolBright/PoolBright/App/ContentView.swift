@@ -33,6 +33,13 @@ struct ContentView: View {
                 isShowingSplash = false
             }
         }
+        .onChange(of: AuthManager.shared.isAuthenticated) { _, isAuth in
+            if !isAuth {
+                appState.currentPool = nil
+                appState.hasAuthenticated = false
+                appState.hasCompletedOnboarding = false
+            }
+        }
     }
 }
 

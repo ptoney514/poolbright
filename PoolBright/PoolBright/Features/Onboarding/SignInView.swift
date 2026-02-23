@@ -5,64 +5,96 @@ struct SignInView: View {
     @Environment(AppState.self) private var appState
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var email = ""
+    @State private var password = ""
+    @State private var signUpDisplayName = ""
+    @State private var isShowingEmailForm = false
+    @State private var isSignUpMode = false
 
     var body: some View {
         ZStack {
             Theme.Colors.background.ignoresSafeArea()
 
-            VStack(spacing: Theme.Spacing.xxl) {
-                Spacer()
+            ScrollView {
+                VStack(spacing: Theme.Spacing.xxl) {
+                    Spacer(minLength: 60)
 
-                // App branding
-                Image(systemName: "water.waves")
-                    .font(.system(size: 72))
-                    .foregroundStyle(Theme.Colors.ctaGradient)
+                    // App branding
+                    Image(systemName: "water.waves")
+                        .font(.system(size: 72))
+                        .foregroundStyle(Theme.Colors.ctaGradient)
 
-                VStack(spacing: Theme.Spacing.sm) {
-                    Text("Welcome to PoolBright")
-                        .font(Theme.Typography.largeTitle)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                        .multilineTextAlignment(.center)
+                    VStack(spacing: Theme.Spacing.sm) {
+                        Text("Welcome to PoolBright")
+                            .font(Theme.Typography.largeTitle)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .multilineTextAlignment(.center)
 
-                    Text("Crystal-clear water starts with smart chemistry.")
-                        .font(Theme.Typography.body)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .multilineTextAlignment(.center)
-                }
+                        Text("Crystal-clear water starts with smart chemistry.")
+                            .font(Theme.Typography.body)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
 
-                Spacer()
+                    Spacer(minLength: 20)
 
-                // Error display
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(Theme.Typography.footnote)
-                        .foregroundStyle(Theme.Colors.error)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, Theme.Spacing.xl)
-                }
+                    // Error display
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(Theme.Typography.footnote)
+                            .foregroundStyle(Theme.Colors.error)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, Theme.Spacing.xl)
+                    }
 
-                // Sign in with Apple
-                SignInWithAppleButton(.signIn) { request in
-                    request.requestedScopes = [.fullName, .email]
-                } onCompletion: { result in
-                    handleSignInResult(result)
-                }
-                .signInWithAppleButtonStyle(.black)
-                .frame(height: 50)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
-                .padding(.horizontal, Theme.Spacing.xl)
+                    // Sign in with Apple
+                    SignInWithAppleButton(.signIn) { request in
+                        request.requestedScopes = [.fullName, .email]
+                    } onCompletion: { result in
+                        handleSignInResult(result)
+                    }
+                    .signInWithAppleButtonStyle(.black)
+                    .frame(height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    .padding(.horizontal, Theme.Spacing.xl)
 
-                // Continue as Guest
-                Button {
-                    continueAsGuest()
-                } label: {
-                    Text("Continue as Guest")
+                    // Sign in with Email
+                    Button {
+                        withAnimation(Theme.Animations.snappy) {
+                            isShowingEmailForm.toggle()
+                            errorMessage = nil
+                        }
+                    } label: {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Image(systemName: "envelope.fill")
+                            Text("Sign in with Email")
+                        }
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Theme.Colors.poolTeal, in: RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    }
+                    .padding(.horizontal, Theme.Spacing.xl)
+
+                    if isShowingEmailForm {
+                        emailFormSection
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
+                    // Continue as Guest
+                    Button {
+                        continueAsGuest()
+                    } label: {
+                        Text("Continue as Guest")
+                            .font(Theme.Typography.headline)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
+                    .padding(.bottom, Theme.Spacing.xxl)
                 }
-                .padding(.bottom, Theme.Spacing.xxl)
+                .padding(.horizontal, Theme.Spacing.xl)
             }
-            .padding(.horizontal, Theme.Spacing.xl)
+            .scrollDismissesKeyboard(.interactively)
 
             // Loading overlay
             if isLoading {
@@ -72,6 +104,118 @@ struct SignInView: View {
                     .tint(.white)
                     .scaleEffect(1.2)
             }
+        }
+    }
+
+    // MARK: - Email Form
+
+    private var emailFormSection: some View {
+        VStack(spacing: Theme.Spacing.md) {
+            if isSignUpMode {
+                TextField("Display Name", text: $signUpDisplayName)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .padding(Theme.Spacing.md)
+                    .background(Color(uiColor: .secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+            }
+
+            TextField("Email", text: $email)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.emailAddress)
+                .autocorrectionDisabled()
+                .padding(Theme.Spacing.md)
+                .background(Color(uiColor: .secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+
+            SecureField("Password", text: $password)
+                .textContentType(isSignUpMode ? .newPassword : .password)
+                .padding(Theme.Spacing.md)
+                .background(Color(uiColor: .secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+
+            Button {
+                isSignUpMode ? handleEmailSignUp() : handleEmailLogin()
+            } label: {
+                Text(isSignUpMode ? "Create Account" : "Sign In")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.Spacing.md)
+                    .background(
+                        Theme.Colors.ctaGradient,
+                        in: RoundedRectangle(cornerRadius: Theme.Radii.md)
+                    )
+            }
+            .disabled(isLoading)
+
+            Button {
+                withAnimation(Theme.Animations.snappy) {
+                    isSignUpMode.toggle()
+                    errorMessage = nil
+                }
+            } label: {
+                Text(isSignUpMode ? "Already have an account? Sign In" : "Don't have an account? Sign Up")
+                    .font(Theme.Typography.footnote)
+                    .foregroundStyle(Theme.Colors.poolTeal)
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.xl)
+    }
+
+    private func handleEmailLogin() {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmedEmail.isEmpty, !password.isEmpty else {
+            errorMessage = "Please enter your email and password."
+            return
+        }
+
+        isLoading = true
+        errorMessage = nil
+
+        Task {
+            do {
+                try await AuthManager.shared.login(email: trimmedEmail, password: password)
+                HapticManager.notification(.success)
+                appState.hasAuthenticated = true
+            } catch {
+                HapticManager.notification(.error)
+                errorMessage = "Sign in failed. Check your credentials and try again."
+            }
+            isLoading = false
+        }
+    }
+
+    private func handleEmailSignUp() {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmedName = signUpDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedEmail.isEmpty, !password.isEmpty else {
+            errorMessage = "Please enter your email and password."
+            return
+        }
+        guard password.count >= 8 else {
+            errorMessage = "Password must be at least 8 characters."
+            return
+        }
+
+        isLoading = true
+        errorMessage = nil
+
+        Task {
+            do {
+                try await AuthManager.shared.signUp(
+                    email: trimmedEmail,
+                    password: password,
+                    displayName: trimmedName.isEmpty ? nil : trimmedName
+                )
+                HapticManager.notification(.success)
+                appState.hasAuthenticated = true
+            } catch {
+                HapticManager.notification(.error)
+                errorMessage = "Sign up failed. This email may already be registered."
+            }
+            isLoading = false
         }
     }
 

@@ -9,11 +9,15 @@ final class PoolRepository {
         self.modelContext = modelContext
     }
 
-    func fetchAll() -> [Pool] {
+    func fetchAll(userId: String? = nil) -> [Pool] {
         let descriptor = FetchDescriptor<Pool>(
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
         )
-        return (try? modelContext.fetch(descriptor)) ?? []
+        let allPools = (try? modelContext.fetch(descriptor)) ?? []
+        if let userId {
+            return allPools.filter { $0.userId == userId }
+        }
+        return allPools
     }
 
     func fetchById(_ id: UUID) -> Pool? {

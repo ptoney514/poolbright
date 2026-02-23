@@ -164,6 +164,29 @@ final class TestChatViewModel {
             WidgetDataManager.update(pool: pool, reading: reading)
             HapticManager.notification(.success)
 
+            // Best-effort backend sync for authenticated users
+            if AuthManager.shared.isAuthenticated, let serverId = pool.serverId {
+                let readingRequest = CreateReadingRequest(
+                    fc: fc,
+                    ph: ph,
+                    ta: ta,
+                    cya: cya,
+                    ch: nil,
+                    tempF: nil,
+                    waterClarity: waterClarity?.rawValue,
+                    dosageOutput: nil,
+                    userRating: nil,
+                    userFeedback: nil
+                )
+                Task.detached {
+                    do {
+                        _ = try await APIClient.shared.createReading(poolId: serverId, reading: readingRequest)
+                    } catch {
+                        print("[PoolBright] Backend reading sync failed: \(error.localizedDescription)")
+                    }
+                }
+            }
+
             appendAIMessage(
                 "Here are your results!",
                 dosageOutput: output
