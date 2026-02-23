@@ -73,6 +73,7 @@ final class AuthManager {
 
     func signInWithApple(
         appleUserId: String,
+        identityToken: String,
         email: String?,
         displayName: String?
     ) async throws {
@@ -83,6 +84,7 @@ final class AuthManager {
         do {
             let response = try await apiClient.signInWithApple(
                 appleUserId: appleUserId,
+                identityToken: identityToken,
                 email: email,
                 displayName: displayName
             )

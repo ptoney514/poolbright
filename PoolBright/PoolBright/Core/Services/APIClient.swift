@@ -62,11 +62,13 @@ actor APIClient {
 
     func signInWithApple(
         appleUserId: String,
+        identityToken: String,
         email: String?,
         displayName: String?
     ) async throws -> AuthResponse {
         let request = AppleSignInRequest(
             appleUserId: appleUserId,
+            identityToken: identityToken,
             email: email,
             displayName: displayName
         )
@@ -288,6 +290,7 @@ struct UpdateReadingRequest: Codable {
 
 struct AppleSignInRequest: Encodable {
     let appleUserId: String
+    let identityToken: String
     let email: String?
     let displayName: String?
 }

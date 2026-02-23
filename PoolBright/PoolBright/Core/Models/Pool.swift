@@ -17,6 +17,7 @@ final class Pool {
     var locationLon: Double?
     var createdAt: Date
     var updatedAt: Date
+    var serverId: String?
 
     @Relationship(deleteRule: .cascade, inverse: \Reading.pool)
     var readings: [Reading] = []

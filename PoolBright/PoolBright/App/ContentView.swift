@@ -6,7 +6,9 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if appState.hasCompletedOnboarding {
+            if !appState.hasAuthenticated {
+                SignInView()
+            } else if appState.hasCompletedOnboarding {
                 MainTabView()
             } else {
                 OnboardingFlowView(appState: appState)
@@ -19,6 +21,12 @@ struct ContentView: View {
             }
         }
         .task {
+            // Sync auth gate with persisted session so existing installs
+            // with a valid token skip the sign-in screen.
+            if !appState.hasAuthenticated && AuthManager.shared.isAuthenticated {
+                appState.hasAuthenticated = true
+            }
+
             guard isShowingSplash else { return }
             try? await Task.sleep(nanoseconds: 1_700_000_000)
             withAnimation(.easeOut(duration: 0.45)) {
