@@ -50,6 +50,28 @@ struct InsightsView: View {
 
                 recommendationsCard
                     .staggeredAppear(index: 4, appeared: appeared)
+
+                if let pool {
+                    NavigationLink {
+                        HistoryView(vm: HistoryViewModel(pool: pool))
+                    } label: {
+                        HStack {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .foregroundStyle(Theme.Colors.poolTeal)
+                            Text("View Full History")
+                                .font(Theme.Typography.headline)
+                                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                        }
+                        .padding(Theme.Spacing.md)
+                        .adaptiveCardStyle(colorScheme)
+                    }
+                    .buttonStyle(.plain)
+                    .staggeredAppear(index: 5, appeared: appeared)
+                }
             }
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.top, Theme.Spacing.md)
@@ -365,7 +387,7 @@ struct InsightsView: View {
     // MARK: - Derived Metrics
 
     private var stabilityScore: Int {
-        guard !filteredReadings.isEmpty else { return 72 }
+        guard !filteredReadings.isEmpty else { return 0 }
 
         var totalChecks = 0
         var inRangeChecks = 0
@@ -381,12 +403,12 @@ struct InsightsView: View {
             }
         }
 
-        guard totalChecks > 0 else { return 72 }
+        guard totalChecks > 0 else { return 0 }
         return Int((Double(inRangeChecks) / Double(totalChecks)) * 100.0)
     }
 
     private var consistencyLabel: String {
-        guard !filteredReadings.isEmpty else { return "Preview score from baseline profile" }
+        guard !filteredReadings.isEmpty else { return "Run your first test to establish a baseline" }
 
         let testsPerWeek = (Double(filteredReadings.count) / Double(max(selectedWindow.days, 1))) * 7.0
         if testsPerWeek >= 2.5 { return "Excellent testing cadence" }

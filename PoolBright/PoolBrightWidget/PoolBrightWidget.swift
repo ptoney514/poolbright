@@ -40,11 +40,12 @@ struct PoolTimelineProvider: TimelineProvider {
     }
 
     private func currentEntry() -> PoolEntry {
-        let poolName = defaults?.string(forKey: "widgetPoolName") ?? "My Pool"
-        let status = defaults?.string(forKey: "widgetPoolStatus") ?? "good"
-        let lastFC = defaults?.object(forKey: "widgetLastFC") as? Double
-        let lastPH = defaults?.object(forKey: "widgetLastPH") as? Double
-        let lastTestedInterval = defaults?.object(forKey: "widgetLastTestedDate") as? TimeInterval
+        let userId = defaults?.string(forKey: "activeUserId") ?? "guest"
+        let poolName = defaults?.string(forKey: "\(userId).widgetPoolName") ?? "My Pool"
+        let status = defaults?.string(forKey: "\(userId).widgetPoolStatus") ?? "good"
+        let lastFC = defaults?.object(forKey: "\(userId).widgetLastFC") as? Double
+        let lastPH = defaults?.object(forKey: "\(userId).widgetLastPH") as? Double
+        let lastTestedInterval = defaults?.object(forKey: "\(userId).widgetLastTestedDate") as? TimeInterval
         let lastTestedDate = lastTestedInterval.map { Date(timeIntervalSince1970: $0) }
 
         return PoolEntry(

@@ -3,11 +3,13 @@ import SwiftData
 
 struct MyPoolsView: View {
     @Bindable var appState: AppState
-    @Query(sort: \Pool.updatedAt, order: .reverse) private var pools: [Pool]
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @State private var pools: [Pool] = []
     @State private var selectedFilter: WaterBodyFilter = .all
     @State private var appeared = false
     @State private var sheetMode: WaterBodySheetMode?
+    @State private var showingSignOutConfirmation = false
 
     var body: some View {
         ScrollView {
@@ -36,16 +38,30 @@ struct MyPoolsView: View {
         .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheetMode) { mode in
-            WaterBodyEditorSheet(appState: appState, editingPool: mode.editingPool)
+            WaterBodyEditorSheet(appState: appState, editingPool: mode.editingPool, onSaved: refreshPools)
+        }
+        .confirmationDialog(
+            "Sign out of PoolBright?",
+            isPresented: $showingSignOutConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Sign Out", role: .destructive) {
+                performSignOut()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your local data for this account will be removed from this device.")
         }
         .onAppear {
             withAnimation(Theme.Animations.smooth) {
                 appeared = true
             }
-            ensureActivePoolSelection()
+            refreshPools()
         }
-        .onChange(of: pools.map(\.id)) { _, _ in
-            ensureActivePoolSelection()
+        .onChange(of: sheetMode) { _, newValue in
+            if newValue == nil {
+                refreshPools()
+            }
         }
     }
 
@@ -65,6 +81,19 @@ struct MyPoolsView: View {
                 }
 
                 Spacer(minLength: 0)
+
+                if AuthManager.shared.isAuthenticated {
+                    Button {
+                        showingSignOutConfirmation = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                            .frame(width: 36, height: 36)
+                            .background(Theme.Colors.adaptiveCard(colorScheme), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 Button {
                     sheetMode = .create
@@ -256,6 +285,14 @@ struct MyPoolsView: View {
                 Text("WeatherKit Automations")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                Text("Coming Soon")
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.Colors.poolTeal)
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxxs)
+                    .background(Theme.Colors.poolTeal.opacity(0.14), in: Capsule())
             }
 
             Text("Queue chemistry reminders before rain and heat spikes, per water body.")
@@ -341,6 +378,49 @@ struct MyPoolsView: View {
         case .attention: Theme.Colors.warning
         case .urgent: Theme.Colors.error
         }
+    }
+
+    private func refreshPools() {
+        let userId = AuthManager.shared.currentUserId
+        let descriptor = FetchDescriptor<Pool>(
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        )
+        let allPools = (try? modelContext.fetch(descriptor)) ?? []
+        pools = allPools.filter { $0.userId == userId }
+        ensureActivePoolSelection()
+    }
+
+    private func performSignOut() {
+        let userId = AuthManager.shared.currentUserId
+
+        // Delete user's local pools (cascade removes readings/logs/notes)
+        let descriptor = FetchDescriptor<Pool>()
+        if let userPools = try? modelContext.fetch(descriptor) {
+            for pool in userPools where pool.userId == userId {
+                modelContext.delete(pool)
+            }
+        }
+
+        // Clear mutation records
+        let mutationDescriptor = FetchDescriptor<MutationRecord>()
+        if let mutations = try? modelContext.fetch(mutationDescriptor) {
+            for mutation in mutations {
+                modelContext.delete(mutation)
+            }
+        }
+
+        try? modelContext.save()
+
+        // Clear widget data
+        WidgetDataManager.clear()
+
+        // Sign out through AuthManager
+        AuthManager.shared.signOut()
+
+        // Reset app state
+        appState.currentPool = nil
+        appState.hasAuthenticated = false
+        appState.hasCompletedOnboarding = false
     }
 
     private func ensureActivePoolSelection() {
@@ -437,7 +517,11 @@ private enum PoolStructure: String, CaseIterable, Identifiable {
     }
 }
 
-private enum WaterBodySheetMode: Identifiable {
+private enum WaterBodySheetMode: Identifiable, Equatable {
+    static func == (lhs: WaterBodySheetMode, rhs: WaterBodySheetMode) -> Bool {
+        lhs.id == rhs.id
+    }
+
     case create
     case edit(Pool)
 
@@ -463,6 +547,7 @@ private enum WaterBodySheetMode: Identifiable {
 private struct WaterBodyEditorSheet: View {
     @Bindable var appState: AppState
     let editingPool: Pool?
+    var onSaved: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -482,9 +567,10 @@ private struct WaterBodyEditorSheet: View {
 
     private let geocodingService = GeocodingService.shared
 
-    init(appState: AppState, editingPool: Pool?) {
+    init(appState: AppState, editingPool: Pool?, onSaved: (() -> Void)? = nil) {
         self.appState = appState
         self.editingPool = editingPool
+        self.onSaved = onSaved
 
         let initialPoolType = editingPool?.poolType ?? "inground"
         _name = State(initialValue: editingPool?.name ?? "")
@@ -806,6 +892,7 @@ private struct WaterBodyEditorSheet: View {
                 }
             } else {
                 let newPool = Pool(
+                    userId: AuthManager.shared.currentUserId,
                     name: trimmedName,
                     volumeGallons: volumeGallons,
                     poolType: resolvedPoolType,
@@ -824,10 +911,42 @@ private struct WaterBodyEditorSheet: View {
                 if hasLocationInput && geocoded == nil {
                     validationMessage = "Location couldn't be verified yet. Saved without live weather coordinates."
                 }
+
+                // Best-effort backend sync for authenticated users
+                if AuthManager.shared.isAuthenticated {
+                    let poolId = newPool.id
+                    let request = CreatePoolRequest(
+                        name: newPool.name,
+                        volumeGallons: newPool.volumeGallons,
+                        poolType: newPool.poolType,
+                        surfaceType: newPool.surfaceType,
+                        sanitizerType: newPool.sanitizerType,
+                        locationZip: newPool.locationZip,
+                        locationCity: newPool.locationCity,
+                        locationState: newPool.locationState,
+                        locationLat: newPool.locationLat,
+                        locationLon: newPool.locationLon
+                    )
+                    Task.detached { [modelContext] in
+                        do {
+                            let apiPool = try await APIClient.shared.createPool(request)
+                            await MainActor.run {
+                                let descriptor = FetchDescriptor<Pool>(predicate: #Predicate { $0.id == poolId })
+                                if let localPool = try? modelContext.fetch(descriptor).first {
+                                    localPool.serverId = apiPool.id
+                                    try? modelContext.save()
+                                }
+                            }
+                        } catch {
+                            print("[PoolBright] Backend pool sync failed: \(error.localizedDescription)")
+                        }
+                    }
+                }
             }
 
             do {
                 try modelContext.save()
+                onSaved?()
                 dismiss()
             } catch {
                 validationMessage = "Could not save right now. Please try again."
@@ -840,10 +959,12 @@ private struct WaterBodyEditorSheet: View {
     private func deleteBody() {
         guard let editingPool else { return }
 
+        let userId = AuthManager.shared.currentUserId
         let descriptor = FetchDescriptor<Pool>(
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
         )
         let remainingPool = ((try? modelContext.fetch(descriptor)) ?? [])
+            .filter { $0.userId == userId }
             .first(where: { $0.id != editingPool.id })
 
         modelContext.delete(editingPool)

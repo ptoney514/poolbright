@@ -124,10 +124,12 @@ struct MainTabView: View {
         }
         .task {
             if appState.currentPool == nil {
+                let userId = AuthManager.shared.currentUserId
                 let descriptor = FetchDescriptor<Pool>(
                     sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
                 )
-                if let pool = try? modelContext.fetch(descriptor).first {
+                let allPools = (try? modelContext.fetch(descriptor)) ?? []
+                if let pool = allPools.first(where: { $0.userId == userId }) {
                     appState.currentPool = pool
                 }
             }

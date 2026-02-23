@@ -183,6 +183,13 @@ actor APIClient {
         }
 
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                self.authToken = nil
+                await MainActor.run {
+                    AuthManager.shared.signOut()
+                }
+                throw APIError.unauthorized
+            }
             let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
             throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
         }
