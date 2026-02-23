@@ -133,6 +133,21 @@ final class AuthManager {
         }
     }
 
+    func deleteAccount() async throws {
+        isLoading = true
+        authError = nil
+        defer { isLoading = false }
+        do {
+            try await apiClient.deleteAccount()
+        } catch {
+            setError(error)
+            throw error
+        }
+        persistSession(token: nil, user: nil)
+        applyGuestState()
+        await apiClient.clearAuthToken()
+    }
+
     func clearError() {
         authError = nil
     }

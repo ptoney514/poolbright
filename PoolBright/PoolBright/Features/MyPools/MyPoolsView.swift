@@ -10,6 +10,9 @@ struct MyPoolsView: View {
     @State private var appeared = false
     @State private var sheetMode: WaterBodySheetMode?
     @State private var showingSignOutConfirmation = false
+    @State private var showingDeleteAccountConfirmation = false
+    @State private var isDeletingAccount = false
+    @State private var deleteAccountError: String?
 
     var body: some View {
         ScrollView {
@@ -52,6 +55,20 @@ struct MyPoolsView: View {
         } message: {
             Text("Your local data for this account will be removed from this device.")
         }
+        .alert("Delete Your Account?", isPresented: $showingDeleteAccountConfirmation) {
+            Button("Delete Account", role: .destructive) { performDeleteAccount() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This will permanently delete your account and all your pool data from our servers. This action cannot be undone.")
+        }
+        .alert("Deletion Failed", isPresented: Binding(
+            get: { deleteAccountError != nil },
+            set: { if !$0 { deleteAccountError = nil } }
+        )) {
+            Button("OK") { deleteAccountError = nil }
+        } message: {
+            Text(deleteAccountError ?? "")
+        }
         .onAppear {
             withAnimation(Theme.Animations.smooth) {
                 appeared = true
@@ -83,8 +100,13 @@ struct MyPoolsView: View {
                 Spacer(minLength: 0)
 
                 if AuthManager.shared.isAuthenticated {
-                    Button {
-                        showingSignOutConfirmation = true
+                    Menu {
+                        Button { showingSignOutConfirmation = true } label: {
+                            Label("Sign Out", systemImage: "arrow.right.square")
+                        }
+                        Button(role: .destructive) { showingDeleteAccountConfirmation = true } label: {
+                            Label("Delete Account", systemImage: "trash")
+                        }
                     } label: {
                         Image(systemName: "gearshape")
                             .font(.system(size: 16, weight: .semibold))
@@ -421,6 +443,38 @@ struct MyPoolsView: View {
         appState.currentPool = nil
         appState.hasAuthenticated = false
         appState.hasCompletedOnboarding = false
+    }
+
+    private func performDeleteAccount() {
+        guard !isDeletingAccount else { return }
+        isDeletingAccount = true
+        let userId = AuthManager.shared.currentUserId
+
+        Task {
+            do {
+                try await AuthManager.shared.deleteAccount()
+
+                let descriptor = FetchDescriptor<Pool>()
+                if let userPools = try? modelContext.fetch(descriptor) {
+                    for pool in userPools where pool.userId == userId {
+                        modelContext.delete(pool)
+                    }
+                }
+                let mutationDescriptor = FetchDescriptor<MutationRecord>()
+                if let mutations = try? modelContext.fetch(mutationDescriptor) {
+                    for mutation in mutations { modelContext.delete(mutation) }
+                }
+                try? modelContext.save()
+                WidgetDataManager.clear()
+
+                appState.currentPool = nil
+                appState.hasAuthenticated = false
+                appState.hasCompletedOnboarding = false
+            } catch {
+                deleteAccountError = "Could not delete your account. Please check your connection and try again."
+            }
+            isDeletingAccount = false
+        }
     }
 
     private func ensureActivePoolSelection() {

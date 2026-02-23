@@ -100,6 +100,10 @@ actor APIClient {
         )
     }
 
+    func deleteAccount() async throws {
+        try await delete("/auth/account")
+    }
+
     // MARK: - Pool Endpoints
 
     func fetchPools() async throws -> [APIPool] {
@@ -157,6 +161,23 @@ actor APIClient {
         request.httpBody = try encoder.encode(body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return try await execute(request, as: type)
+    }
+
+    private func delete(_ path: String, includeAuthToken: Bool = true) async throws {
+        let request = try makeRequest(path: path, method: "DELETE", includeAuthToken: includeAuthToken)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.networkError("Invalid response")
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                self.authToken = nil
+                await MainActor.run { AuthManager.shared.signOut() }
+                throw APIError.unauthorized
+            }
+            let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
+            throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
+        }
     }
 
     private func makeRequest(

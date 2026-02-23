@@ -1,8 +1,9 @@
 import { Hono } from "hono";
-import { SignJWT } from "jose";
+import { SignJWT, createRemoteJWKSet, jwtVerify, errors as joseErrors } from "jose";
 import { and, eq, gte } from "drizzle-orm";
 import { createDb } from "../db";
 import { users } from "../db/schema";
+import { authMiddleware } from "../middleware/auth";
 import {
   generateResetToken,
   hashPassword,
@@ -18,6 +19,11 @@ const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const GENERIC_FORGOT_PASSWORD_MESSAGE =
   "If an account exists for that email, a reset link has been sent.";
 
+const APPLE_JWKS_URI = new URL("https://appleid.apple.com/auth/keys");
+const APPLE_ISSUER = "https://appleid.apple.com";
+const APPLE_BUNDLE_ID = "com.poolbright.app";
+const appleJWKS = createRemoteJWKSet(APPLE_JWKS_URI);
+
 type Env = {
   Bindings: {
     JWT_SECRET: string;
@@ -25,6 +31,9 @@ type Env = {
     RESEND_API_KEY: string;
     RESEND_FROM_EMAIL: string;
     RESET_PASSWORD_URL_BASE: string;
+  };
+  Variables: {
+    userId: string;
   };
 };
 
@@ -77,6 +86,18 @@ async function issueAuthToken(userId: string, jwtSecret: string): Promise<string
     .sign(secret);
 }
 
+async function verifyAppleIdentityToken(identityToken: string): Promise<string> {
+  const { payload } = await jwtVerify(identityToken, appleJWKS, {
+    issuer: APPLE_ISSUER,
+    audience: APPLE_BUNDLE_ID,
+    algorithms: ["RS256"],
+  });
+  if (!payload.sub || typeof payload.sub !== "string") {
+    throw new Error("Apple identity token missing subject claim");
+  }
+  return payload.sub;
+}
+
 auth.post("/apple", async (c) => {
   let body: Record<string, unknown>;
   try {
@@ -88,6 +109,32 @@ auth.post("/apple", async (c) => {
   const appleUserId = readTrimmedString(body, "appleUserId", "apple_user_id");
   if (!appleUserId) {
     return c.json({ error: "appleUserId is required" }, 400);
+  }
+
+  const identityToken = readRawString(body, "identityToken", "identity_token");
+  if (!identityToken) {
+    return c.json({ error: "identityToken is required" }, 400);
+  }
+
+  let verifiedAppleUserId: string;
+  try {
+    verifiedAppleUserId = await verifyAppleIdentityToken(identityToken);
+  } catch (err) {
+    if (err instanceof joseErrors.JWTExpired) {
+      return c.json({ error: "Apple identity token has expired" }, 401);
+    }
+    if (err instanceof joseErrors.JWTClaimValidationFailed) {
+      return c.json({ error: "Apple identity token claim validation failed" }, 401);
+    }
+    if (err instanceof joseErrors.JWSSignatureVerificationFailed) {
+      return c.json({ error: "Apple identity token signature verification failed" }, 401);
+    }
+    console.error("Apple token verification error:", err);
+    return c.json({ error: "Apple identity token verification failed" }, 401);
+  }
+
+  if (verifiedAppleUserId !== appleUserId) {
+    return c.json({ error: "appleUserId does not match identity token subject" }, 401);
   }
 
   const email = readTrimmedString(body, "email");
@@ -315,6 +362,24 @@ auth.post("/reset-password", async (c) => {
 
   const token = await issueAuthToken(updatedUser.id, c.env.JWT_SECRET);
   return c.json({ token, user: toPublicUser(updatedUser) });
+});
+
+auth.delete("/account", authMiddleware, async (c) => {
+  const userId = c.get("userId");
+  const db = createDb(c.env.DATABASE_URL);
+
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!user) {
+    return c.json({ error: "Account not found" }, 404);
+  }
+
+  await db.delete(users).where(eq(users.id, userId));
+  return c.body(null, 204);
 });
 
 export default auth;
