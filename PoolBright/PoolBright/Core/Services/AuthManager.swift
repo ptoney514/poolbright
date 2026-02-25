@@ -10,6 +10,9 @@ final class AuthManager {
     var currentUserId = "guest"
     var currentUserEmail: String?
     var currentDisplayName: String?
+    var hasManualCompAccess = false
+    var manualCompReason: String?
+    var manualCompExpiresAt: Date?
     var isLoading = false
     var authError: String?
 
@@ -17,6 +20,9 @@ final class AuthManager {
     private let userIdDefaultsKey = "auth.userId"
     private let userEmailDefaultsKey = "auth.userEmail"
     private let userDisplayNameDefaultsKey = "auth.userDisplayName"
+    private let manualCompDefaultsKey = "auth.manualComp"
+    private let manualCompReasonDefaultsKey = "auth.manualCompReason"
+    private let manualCompExpiresAtDefaultsKey = "auth.manualCompExpiresAt"
 
     private let defaults: UserDefaults
     private let apiClient: APIClient
@@ -36,6 +42,7 @@ final class AuthManager {
         applyGuestState()
         Task {
             await apiClient.clearAuthToken()
+            await EntitlementManager.shared.refreshEntitlements()
         }
     }
 
@@ -50,7 +57,7 @@ final class AuthManager {
                 password: password,
                 displayName: displayName
             )
-            await applyAuthenticatedState(response: response)
+            try await applyAuthenticatedState(response: response)
         } catch {
             setError(error)
             throw error
@@ -64,7 +71,7 @@ final class AuthManager {
 
         do {
             let response = try await apiClient.login(email: email, password: password)
-            await applyAuthenticatedState(response: response)
+            try await applyAuthenticatedState(response: response)
         } catch {
             setError(error)
             throw error
@@ -88,7 +95,7 @@ final class AuthManager {
                 email: email,
                 displayName: displayName
             )
-            await applyAuthenticatedState(response: response)
+            try await applyAuthenticatedState(response: response)
         } catch {
             setError(error)
             throw error
@@ -117,7 +124,7 @@ final class AuthManager {
 
         do {
             let response = try await apiClient.resetPassword(token: token, newPassword: newPassword)
-            await applyAuthenticatedState(response: response)
+            try await applyAuthenticatedState(response: response)
         } catch {
             setError(error)
             throw error
@@ -130,6 +137,7 @@ final class AuthManager {
         applyGuestState()
         Task {
             await apiClient.clearAuthToken()
+            await EntitlementManager.shared.refreshEntitlements()
         }
     }
 
@@ -146,6 +154,7 @@ final class AuthManager {
         persistSession(token: nil, user: nil)
         applyGuestState()
         await apiClient.clearAuthToken()
+        await EntitlementManager.shared.refreshEntitlements()
     }
 
     func clearError() {
@@ -158,13 +167,17 @@ final class AuthManager {
         currentUserId = "guest"
         currentUserEmail = nil
         currentDisplayName = nil
+        hasManualCompAccess = false
+        manualCompReason = nil
+        manualCompExpiresAt = nil
     }
 
     private func restoreSession() {
-        let token = defaults.string(forKey: tokenDefaultsKey)
+        let token = readSessionToken()
         let userId = defaults.string(forKey: userIdDefaultsKey)
 
-        guard let token, let userId, !token.isEmpty, !userId.isEmpty else {
+        guard let token, let userId, !userId.isEmpty else {
+            clearPersistedSession()
             applyGuestState()
             return
         }
@@ -174,44 +187,129 @@ final class AuthManager {
         currentUserId = userId
         currentUserEmail = defaults.string(forKey: userEmailDefaultsKey)
         currentDisplayName = defaults.string(forKey: userDisplayNameDefaultsKey)
+        hasManualCompAccess = defaults.bool(forKey: manualCompDefaultsKey)
+        manualCompReason = defaults.string(forKey: manualCompReasonDefaultsKey)
+        manualCompExpiresAt = defaults.object(forKey: manualCompExpiresAtDefaultsKey) as? Date
 
         Task {
             await apiClient.setAuthToken(token)
+            await EntitlementManager.shared.refreshEntitlements()
         }
     }
 
-    private func persistSession(token: String?, user: APIUser?) {
+    @discardableResult
+    private func persistSession(token: String?, user: APIUser?) -> Bool {
         if let token, let user {
-            defaults.set(token, forKey: tokenDefaultsKey)
+            defaults.removeObject(forKey: tokenDefaultsKey)
+            guard KeychainTokenStore.saveToken(token) else {
+                clearPersistedSession()
+                return false
+            }
             defaults.set(user.id, forKey: userIdDefaultsKey)
             defaults.set(user.email, forKey: userEmailDefaultsKey)
             defaults.set(user.displayName, forKey: userDisplayNameDefaultsKey)
-            return
+            setManualCompEntitlement(
+                isEnabled: user.manualComp ?? false,
+                reason: user.manualCompReason,
+                expiresAt: user.manualCompExpiresAt
+            )
+            return true
         }
 
-        defaults.removeObject(forKey: tokenDefaultsKey)
-        defaults.removeObject(forKey: userIdDefaultsKey)
-        defaults.removeObject(forKey: userEmailDefaultsKey)
-        defaults.removeObject(forKey: userDisplayNameDefaultsKey)
+        clearPersistedSession()
+        return true
     }
 
-    private func applyAuthenticatedState(response: AuthResponse) async {
+    private func readSessionToken() -> String? {
+        if let token = KeychainTokenStore.readToken() {
+            if defaults.string(forKey: tokenDefaultsKey) != nil {
+                defaults.removeObject(forKey: tokenDefaultsKey)
+            }
+            return token
+        }
+
+        guard let legacyToken = defaults.string(forKey: tokenDefaultsKey), !legacyToken.isEmpty else {
+            return nil
+        }
+
+        if KeychainTokenStore.saveToken(legacyToken) {
+            defaults.removeObject(forKey: tokenDefaultsKey)
+            return legacyToken
+        }
+
+        // Keychain-only hardening: legacy UserDefaults token is not used when migration fails.
+        defaults.removeObject(forKey: tokenDefaultsKey)
+        return nil
+    }
+
+    private func applyAuthenticatedState(response: AuthResponse) async throws {
         await apiClient.setAuthToken(response.token)
-        persistSession(token: response.token, user: response.user)
+        guard persistSession(token: response.token, user: response.user) else {
+            await apiClient.clearAuthToken()
+            applyGuestState()
+            throw SessionPersistenceError.keychainSaveFailed
+        }
 
         isAuthenticated = true
         isGuestMode = false
         currentUserId = response.user.id
         currentUserEmail = response.user.email
         currentDisplayName = response.user.displayName
+        setManualCompEntitlement(
+            isEnabled: response.user.manualComp ?? false,
+            reason: response.user.manualCompReason,
+            expiresAt: response.user.manualCompExpiresAt
+        )
         authError = nil
+        await EntitlementManager.shared.refreshEntitlements()
+    }
+
+    private func clearPersistedSession() {
+        KeychainTokenStore.deleteToken()
+        defaults.removeObject(forKey: tokenDefaultsKey)
+        defaults.removeObject(forKey: userIdDefaultsKey)
+        defaults.removeObject(forKey: userEmailDefaultsKey)
+        defaults.removeObject(forKey: userDisplayNameDefaultsKey)
+        defaults.removeObject(forKey: manualCompDefaultsKey)
+        defaults.removeObject(forKey: manualCompReasonDefaultsKey)
+        defaults.removeObject(forKey: manualCompExpiresAtDefaultsKey)
+    }
+
+    func setManualCompEntitlement(isEnabled: Bool, reason: String?, expiresAt: Date?) {
+        hasManualCompAccess = isEnabled
+        manualCompReason = reason
+        manualCompExpiresAt = expiresAt
+
+        defaults.set(isEnabled, forKey: manualCompDefaultsKey)
+        if let reason {
+            defaults.set(reason, forKey: manualCompReasonDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: manualCompReasonDefaultsKey)
+        }
+        if let expiresAt {
+            defaults.set(expiresAt, forKey: manualCompExpiresAtDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: manualCompExpiresAtDefaultsKey)
+        }
     }
 
     private func setError(_ error: Error) {
         if let apiError = error as? APIClient.APIError {
             authError = apiError.errorDescription
+        } else if let persistenceError = error as? SessionPersistenceError {
+            authError = persistenceError.errorDescription
         } else {
             authError = error.localizedDescription
+        }
+    }
+}
+
+private extension AuthManager {
+    enum SessionPersistenceError: LocalizedError {
+        case keychainSaveFailed
+
+        var errorDescription: String? {
+            "Unable to securely store your session. Please try again."
         }
     }
 }

@@ -10,6 +10,7 @@ final class HistoryViewModel {
     var searchText: String = ""
 
     private let pool: Pool
+    var poolId: UUID { pool.id }
 
     init(pool: Pool) {
         self.pool = pool

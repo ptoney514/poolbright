@@ -69,11 +69,27 @@ function buildResetUrl(base: string, token: string): string {
   return `${base}${separator}token=${encodeURIComponent(token)}`;
 }
 
+function resolveManualCompEntitlement(user: typeof users.$inferSelect, now = new Date()) {
+  const isEnabled = Boolean(user.manualComp);
+  const expiresAt = user.manualCompExpiresAt;
+  const isActive = isEnabled && (!expiresAt || expiresAt > now);
+
+  return {
+    manualComp: isActive,
+    manualCompReason: isActive ? user.manualCompReason : null,
+    manualCompExpiresAt: isActive ? expiresAt : null,
+  };
+}
+
 function toPublicUser(user: typeof users.$inferSelect) {
+  const manualComp = resolveManualCompEntitlement(user);
   return {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    manualComp: manualComp.manualComp,
+    manualCompReason: manualComp.manualCompReason,
+    manualCompExpiresAt: manualComp.manualCompExpiresAt,
   };
 }
 
@@ -362,6 +378,27 @@ auth.post("/reset-password", async (c) => {
 
   const token = await issueAuthToken(updatedUser.id, c.env.JWT_SECRET);
   return c.json({ token, user: toPublicUser(updatedUser) });
+});
+
+auth.get("/entitlements", authMiddleware, async (c) => {
+  const userId = c.get("userId");
+  const db = createDb(c.env.DATABASE_URL);
+
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!user) {
+    return c.json({ error: "Account not found" }, 404);
+  }
+
+  const entitlements = resolveManualCompEntitlement(user);
+  return c.json({
+    entitlements,
+    ...entitlements,
+  });
 });
 
 auth.delete("/account", authMiddleware, async (c) => {

@@ -17,7 +17,7 @@ struct OnboardingLocationView: View {
                     .font(Theme.Typography.title)
                     .foregroundStyle(Theme.Colors.textPrimary)
 
-                Text("We'll use this for weather-aware recommendations and seasonal tips.")
+                Text("Optional. Add location now for weather-aware guidance, or skip and set it later.")
                     .font(Theme.Typography.body)
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .multilineTextAlignment(.center)
@@ -25,7 +25,7 @@ struct OnboardingLocationView: View {
 
             VStack(spacing: Theme.Spacing.md) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    Text("Zip Code")
+                    Text("Zip Code (optional)")
                         .font(Theme.Typography.footnote)
                         .foregroundStyle(Theme.Colors.textSecondary)
 
@@ -42,6 +42,11 @@ struct OnboardingLocationView: View {
                         Text(error)
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.error)
+                            .padding(.leading, Theme.Spacing.xs)
+                    } else {
+                        Text("Leave blank to skip weather setup for now.")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
                             .padding(.leading, Theme.Spacing.xs)
                     }
 

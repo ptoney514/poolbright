@@ -100,6 +100,10 @@ actor APIClient {
         )
     }
 
+    func fetchEntitlements() async throws -> APIEntitlementsResponse {
+        try await get("/auth/entitlements", as: APIEntitlementsResponse.self)
+    }
+
     func deleteAccount() async throws {
         try await delete("/auth/account")
     }
@@ -266,6 +270,9 @@ struct APIUser: Codable {
     let id: String
     let email: String?
     let displayName: String?
+    let manualComp: Bool?
+    let manualCompReason: String?
+    let manualCompExpiresAt: Date?
 }
 
 struct APIReading: Codable {
@@ -370,6 +377,38 @@ struct PaginatedReadings: Decodable {
 struct AuthResponse: Decodable {
     let token: String
     let user: APIUser
+}
+
+struct APIEntitlementsResponse: Decodable {
+    let manualComp: Bool
+    let manualCompReason: String?
+    let manualCompExpiresAt: Date?
+
+    private enum CodingKeys: String, CodingKey {
+        case manualComp
+        case manualCompReason
+        case manualCompExpiresAt
+        case entitlements
+    }
+
+    private struct NestedEntitlements: Decodable {
+        let manualComp: Bool?
+        let manualCompReason: String?
+        let manualCompExpiresAt: Date?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let nested = try container.decodeIfPresent(NestedEntitlements.self, forKey: .entitlements)
+
+        manualComp = try container.decodeIfPresent(Bool.self, forKey: .manualComp)
+            ?? nested?.manualComp
+            ?? false
+        manualCompReason = try container.decodeIfPresent(String.self, forKey: .manualCompReason)
+            ?? nested?.manualCompReason
+        manualCompExpiresAt = try container.decodeIfPresent(Date.self, forKey: .manualCompExpiresAt)
+            ?? nested?.manualCompExpiresAt
+    }
 }
 
 struct AuthMessageResponse: Decodable {

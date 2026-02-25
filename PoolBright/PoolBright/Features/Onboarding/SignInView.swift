@@ -1,8 +1,11 @@
 import SwiftUI
 import AuthenticationServices
+import SwiftData
 
 struct SignInView: View {
+    let allowsGuestContinue: Bool
     @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var email = ""
@@ -10,6 +13,10 @@ struct SignInView: View {
     @State private var signUpDisplayName = ""
     @State private var isShowingEmailForm = false
     @State private var isSignUpMode = false
+
+    init(allowsGuestContinue: Bool = true) {
+        self.allowsGuestContinue = allowsGuestContinue
+    }
 
     var body: some View {
         ZStack {
@@ -35,6 +42,13 @@ struct SignInView: View {
                             .foregroundStyle(Theme.Colors.textSecondary)
                             .multilineTextAlignment(.center)
                     }
+
+                    VStack(spacing: Theme.Spacing.xs) {
+                        authFeaturePill(icon: "sparkles", text: "AI dosing guidance")
+                        authFeaturePill(icon: "cloud.sun.fill", text: "Weather-aware strategy")
+                        authFeaturePill(icon: "scope", text: "Guided SLAM missions")
+                    }
+                    .padding(.horizontal, Theme.Spacing.xl)
 
                     Spacer(minLength: 20)
 
@@ -82,15 +96,16 @@ struct SignInView: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
 
-                    // Continue as Guest
-                    Button {
-                        continueAsGuest()
-                    } label: {
-                        Text("Continue as Guest")
-                            .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                    if allowsGuestContinue {
+                        Button {
+                            continueAsGuest()
+                        } label: {
+                            Text("Continue as Guest")
+                                .font(Theme.Typography.headline)
+                                .foregroundStyle(Theme.Colors.textSecondary)
+                        }
+                        .padding(.bottom, Theme.Spacing.xxl)
                     }
-                    .padding(.bottom, Theme.Spacing.xxl)
                 }
                 .padding(.horizontal, Theme.Spacing.xl)
             }
@@ -174,9 +189,16 @@ struct SignInView: View {
         isLoading = true
         errorMessage = nil
 
+        let previousUserId = AuthManager.shared.currentUserId
+
         Task {
             do {
                 try await AuthManager.shared.login(email: trimmedEmail, password: password)
+                await GuestDataMigrationService.shared.migrateGuestDataIfNeeded(
+                    from: previousUserId,
+                    to: AuthManager.shared.currentUserId,
+                    modelContext: modelContext
+                )
                 HapticManager.notification(.success)
                 appState.hasAuthenticated = true
             } catch {
@@ -202,12 +224,19 @@ struct SignInView: View {
         isLoading = true
         errorMessage = nil
 
+        let previousUserId = AuthManager.shared.currentUserId
+
         Task {
             do {
                 try await AuthManager.shared.signUp(
                     email: trimmedEmail,
                     password: password,
                     displayName: trimmedName.isEmpty ? nil : trimmedName
+                )
+                await GuestDataMigrationService.shared.migrateGuestDataIfNeeded(
+                    from: previousUserId,
+                    to: AuthManager.shared.currentUserId,
+                    modelContext: modelContext
                 )
                 HapticManager.notification(.success)
                 appState.hasAuthenticated = true
@@ -242,6 +271,8 @@ struct SignInView: View {
             isLoading = true
             errorMessage = nil
 
+            let previousUserId = AuthManager.shared.currentUserId
+
             Task {
                 do {
                     try await AuthManager.shared.signInWithApple(
@@ -249,6 +280,11 @@ struct SignInView: View {
                         identityToken: identityToken,
                         email: email,
                         displayName: displayName.isEmpty ? nil : displayName
+                    )
+                    await GuestDataMigrationService.shared.migrateGuestDataIfNeeded(
+                        from: previousUserId,
+                        to: AuthManager.shared.currentUserId,
+                        modelContext: modelContext
                     )
                     HapticManager.notification(.success)
                     appState.hasAuthenticated = true
@@ -273,5 +309,21 @@ struct SignInView: View {
         AuthManager.shared.signInAsGuest()
         HapticManager.notification(.success)
         appState.hasAuthenticated = true
+    }
+
+    private func authFeaturePill(icon: String, text: String) -> some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.Colors.poolTeal)
+            Text(text)
+                .font(Theme.Typography.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.Colors.textPrimary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(Theme.Colors.poolTeal.opacity(0.1), in: Capsule())
     }
 }

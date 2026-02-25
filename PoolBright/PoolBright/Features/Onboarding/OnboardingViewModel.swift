@@ -62,10 +62,19 @@ final class OnboardingViewModel {
 
     func validateLocation() -> Bool {
         let zip = locationZip.trimmingCharacters(in: .whitespacesAndNewlines)
-        if zip.count != 5 || !zip.allSatisfy(\.isNumber) {
+        let city = locationCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let state = locationState.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if zip.isEmpty && city.isEmpty && state.isEmpty {
+            locationError = nil
+            return true
+        }
+
+        if !zip.isEmpty && (zip.count != 5 || !zip.allSatisfy(\.isNumber)) {
             locationError = "Enter a valid 5-digit zip code"
             return false
         }
+
         locationError = nil
         return true
     }
@@ -101,12 +110,17 @@ final class OnboardingViewModel {
             locationState: trimmedState
         )
 
-        if let geocoded = await geocodingService.geocode(zip: trimmedZip, city: trimmedCity, state: trimmedState) {
+        let hasLocationInput = !trimmedZip.isEmpty || !trimmedCity.isEmpty || !trimmedState.isEmpty
+
+        if hasLocationInput,
+           let geocoded = await geocodingService.geocode(zip: trimmedZip, city: trimmedCity, state: trimmedState) {
             pool.locationLat = geocoded.latitude
             pool.locationLon = geocoded.longitude
             locationInfoMessage = "Location verified for live WeatherKit."
-        } else {
+        } else if hasLocationInput {
             locationInfoMessage = "Could not verify location yet. You can edit it later in My Pools."
+        } else {
+            locationInfoMessage = "No location added yet. Weather guidance can be enabled any time."
         }
 
         context.insert(pool)

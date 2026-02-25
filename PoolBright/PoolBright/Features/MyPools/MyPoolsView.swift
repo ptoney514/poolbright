@@ -1,18 +1,26 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct MyPoolsView: View {
     @Bindable var appState: AppState
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var pools: [Pool] = []
     @State private var selectedFilter: WaterBodyFilter = .all
     @State private var appeared = false
     @State private var sheetMode: WaterBodySheetMode?
     @State private var showingSignOutConfirmation = false
     @State private var showingDeleteAccountConfirmation = false
+    @State private var showingAuthSheet = false
+    @State private var showingPaywall = false
     @State private var isDeletingAccount = false
     @State private var deleteAccountError: String?
+    @State private var restorePurchasesMessage: String?
+    @State private var entitlementManager = EntitlementManager.shared
+    @State private var weatherAutomationManager = WeatherAutomationManager.shared
 
     var body: some View {
         ScrollView {
@@ -43,6 +51,12 @@ struct MyPoolsView: View {
         .sheet(item: $sheetMode) { mode in
             WaterBodyEditorSheet(appState: appState, editingPool: mode.editingPool, onSaved: refreshPools)
         }
+        .sheet(isPresented: $showingAuthSheet) {
+            SignInView(allowsGuestContinue: false)
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PremiumPaywallView(context: .myPools)
+        }
         .confirmationDialog(
             "Sign out of PoolBright?",
             isPresented: $showingSignOutConfirmation,
@@ -69,14 +83,38 @@ struct MyPoolsView: View {
         } message: {
             Text(deleteAccountError ?? "")
         }
+        .alert("Subscription Status", isPresented: Binding(
+            get: { restorePurchasesMessage != nil },
+            set: { if !$0 { restorePurchasesMessage = nil } }
+        )) {
+            Button("OK") { restorePurchasesMessage = nil }
+        } message: {
+            Text(restorePurchasesMessage ?? "")
+        }
         .onAppear {
             withAnimation(Theme.Animations.smooth) {
                 appeared = true
             }
             refreshPools()
+            Task {
+                await weatherAutomationManager.synchronizeAuthorizationStatus()
+                await weatherAutomationManager.refreshAll(for: pools)
+            }
         }
         .onChange(of: sheetMode) { _, newValue in
             if newValue == nil {
+                refreshPools()
+            }
+        }
+        .onChange(of: scenePhase) { _, newValue in
+            guard newValue == .active else { return }
+            Task {
+                await weatherAutomationManager.refreshAll(for: pools)
+            }
+        }
+        .onChange(of: AuthManager.shared.isAuthenticated) { _, isAuthenticated in
+            if isAuthenticated {
+                showingAuthSheet = false
                 refreshPools()
             }
         }
@@ -99,8 +137,55 @@ struct MyPoolsView: View {
 
                 Spacer(minLength: 0)
 
+                if AuthManager.shared.isGuestMode {
+                    Button {
+                        showingAuthSheet = true
+                        HapticManager.impact(.light)
+                    } label: {
+                        HStack(spacing: Theme.Spacing.xxxs) {
+                            Image(systemName: "person.badge.key.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                            Text("Sign In")
+                                .font(Theme.Typography.caption)
+                                .fontWeight(.semibold)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Theme.Spacing.sm)
+                        .padding(.vertical, Theme.Spacing.xs)
+                        .background(Theme.Colors.ctaGradient, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 if AuthManager.shared.isAuthenticated {
                     Menu {
+                        if entitlementManager.hasStoreKitAccess {
+                            Button {
+                                openSubscriptions()
+                            } label: {
+                                Label("Manage Subscription", systemImage: "creditcard")
+                            }
+                        } else if entitlementManager.accessTier == .complimentary {
+                            Button {} label: {
+                                Label("Complimentary Pro Access", systemImage: "gift.fill")
+                            }
+                            .disabled(true)
+                        } else {
+                            Button {
+                                showingPaywall = true
+                            } label: {
+                                Label("Upgrade to Pro", systemImage: "sparkles")
+                            }
+                        }
+
+                        Button {
+                            restorePurchases()
+                        } label: {
+                            Label("Restore Purchases", systemImage: "arrow.clockwise")
+                        }
+
+                        Divider()
+
                         Button { showingSignOutConfirmation = true } label: {
                             Label("Sign Out", systemImage: "arrow.right.square")
                         }
@@ -130,6 +215,32 @@ struct MyPoolsView: View {
                 .buttonStyle(.plain)
             }
 
+            HStack(spacing: Theme.Spacing.xs) {
+                Image(systemName: entitlementIconName)
+                    .foregroundStyle(entitlementManager.hasProAccess ? Theme.Colors.success : Theme.Colors.poolTeal)
+                Text(entitlementHeadline)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                Spacer()
+                if entitlementManager.accessTier == .free {
+                    Button {
+                        showingPaywall = true
+                    } label: {
+                        Text("Upgrade")
+                            .font(Theme.Typography.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, Theme.Spacing.sm)
+                            .padding(.vertical, Theme.Spacing.xs)
+                            .background(Theme.Colors.ctaGradient, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, Theme.Spacing.sm)
+            .padding(.vertical, Theme.Spacing.xs)
+            .background(Theme.Colors.poolTeal.opacity(0.1), in: Capsule())
+
             if pools.count == 1 {
                 Text("Tip: Add your hot tub here so dosing logic stays tied to the right body.")
                     .font(Theme.Typography.caption)
@@ -137,6 +248,19 @@ struct MyPoolsView: View {
                     .padding(.horizontal, Theme.Spacing.sm)
                     .padding(.vertical, Theme.Spacing.xs)
                     .background(Theme.Colors.poolTeal.opacity(0.12), in: Capsule())
+            }
+
+            if AuthManager.shared.isGuestMode {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Image(systemName: "exclamationmark.shield.fill")
+                        .foregroundStyle(Theme.Colors.warning)
+                    Text("Guest mode is active. Sign in to sync your pools and keep data across devices.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                }
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, Theme.Spacing.xs)
+                .background(Theme.Colors.warning.opacity(0.12), in: Capsule())
             }
         }
     }
@@ -294,51 +418,184 @@ struct MyPoolsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - Weather Automation Concept
+    // MARK: - Weather Automation
 
+    @ViewBuilder
     private var automationConceptCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack {
-                Image(systemName: "cloud.sun.bolt.fill")
-                    .foregroundStyle(.white)
-                    .font(.title3)
-                    .frame(width: 34, height: 34)
-                    .background(Theme.Colors.aiGradient, in: Circle())
-                Text("WeatherKit Automations")
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+        if let pool = automationTargetPool {
+            if !entitlementManager.hasAccess(to: .weatherAutomation) {
+                PremiumFeatureLockCard(
+                    title: "Weather Automations are Pro",
+                    subtitle: "Get rain, storm, and UV-triggered reminders with smart notification scheduling.",
+                    buttonTitle: "Upgrade to Pro",
+                    icon: "cloud.sun.bolt.fill"
+                ) {
+                    showingPaywall = true
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                        Image(systemName: "cloud.sun.bolt.fill")
+                            .foregroundStyle(.white)
+                            .font(.title3)
+                            .frame(width: 34, height: 34)
+                            .background(Theme.Colors.aiGradient, in: Circle())
 
-                Text("Coming Soon")
-                    .font(Theme.Typography.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Theme.Colors.poolTeal)
-                    .padding(.horizontal, Theme.Spacing.xs)
-                    .padding(.vertical, Theme.Spacing.xxxs)
-                    .background(Theme.Colors.poolTeal.opacity(0.14), in: Capsule())
-            }
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                            Text("WeatherKit Automations")
+                                .font(Theme.Typography.headline)
+                                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+                            Text(pool.name)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                        }
 
-            Text("Queue chemistry reminders before rain and heat spikes, per water body.")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                        Spacer(minLength: 0)
 
-            HStack(spacing: Theme.Spacing.xs) {
-                weatherAutomationPill("Rain prep")
-                weatherAutomationPill("Storm hold")
-                weatherAutomationPill("UV watch")
+                        let settings = weatherAutomationManager.settings(for: pool.id)
+                        let isLive = settings.hasEnabledRules
+                        let badgeColor = isLive ? Theme.Colors.success : Theme.Colors.poolTeal
+
+                        Text(isLive ? "Live" : "Off")
+                            .font(Theme.Typography.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(badgeColor)
+                            .padding(.horizontal, Theme.Spacing.xs)
+                            .padding(.vertical, Theme.Spacing.xxxs)
+                            .background(badgeColor.opacity(0.14), in: Capsule())
+                    }
+
+                    Text("Queue smart reminders before rain, storms, and UV spikes for the active water body.")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                    VStack(spacing: Theme.Spacing.xs) {
+                        ForEach(WeatherAutomationRule.allCases) { rule in
+                            weatherAutomationToggleRow(rule, pool: pool)
+                        }
+                    }
+
+                    HStack(spacing: Theme.Spacing.xs) {
+                        Button {
+                            HapticManager.impact(.light)
+                            Task {
+                                await weatherAutomationManager.refresh(for: pool)
+                            }
+                        } label: {
+                            Label("Check now", systemImage: "arrow.clockwise")
+                                .font(Theme.Typography.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Theme.Colors.poolTeal)
+                                .padding(.horizontal, Theme.Spacing.sm)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .background(Theme.Colors.poolTeal.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            HapticManager.impact(.light)
+                            Task {
+                                await weatherAutomationManager.sendTestNotification(for: pool)
+                            }
+                        } label: {
+                            Label("Test alert", systemImage: "bell.badge.fill")
+                                .font(Theme.Typography.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Theme.Colors.poolTeal)
+                                .padding(.horizontal, Theme.Spacing.sm)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .background(Theme.Colors.poolTeal.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if let status = weatherAutomationManager.status(for: pool.id) {
+                        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+                            Image(systemName: status.isError ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(status.isError ? Theme.Colors.warning : Theme.Colors.success)
+                                .padding(.top, 2)
+
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                                Text(status.message)
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                                Text("Updated \(status.lastEvaluatedAt.formatted(date: .omitted, time: .shortened))")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme).opacity(0.8))
+                            }
+                        }
+                        .padding(.top, Theme.Spacing.xxxs)
+                    }
+
+                    if weatherAutomationManager.authorizationStatus == .denied {
+                        Button {
+                            openNotificationSettings()
+                        } label: {
+                            Label("Open iOS Notification Settings", systemImage: "arrow.up.right.square")
+                                .font(Theme.Typography.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Theme.Colors.warning)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(Theme.Spacing.md)
+                .adaptiveCardStyle(colorScheme)
             }
         }
-        .padding(Theme.Spacing.md)
-        .adaptiveCardStyle(colorScheme)
     }
 
-    private func weatherAutomationPill(_ title: String) -> some View {
-        Text(title)
-            .font(Theme.Typography.caption)
-            .fontWeight(.semibold)
-            .foregroundStyle(Theme.Colors.poolTeal)
-            .padding(.horizontal, Theme.Spacing.sm)
-            .padding(.vertical, Theme.Spacing.xs)
-            .background(Theme.Colors.poolTeal.opacity(0.12), in: Capsule())
+    private var automationTargetPool: Pool? {
+        if let current = appState.currentPool,
+           pools.contains(where: { $0.id == current.id }) {
+            return current
+        }
+        return filteredPools.first ?? pools.first
+    }
+
+    private func weatherAutomationToggleRow(_ rule: WeatherAutomationRule, pool: Pool) -> some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Image(systemName: rule.icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.Colors.poolTeal)
+                .frame(width: 28, height: 28)
+                .background(Theme.Colors.poolTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: Theme.Radii.sm, style: .continuous))
+
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                Text(rule.title)
+                    .font(Theme.Typography.footnote)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+                Text(rule.subtitle)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+            }
+
+            Spacer(minLength: 0)
+
+            Toggle("", isOn: Binding(
+                get: {
+                    weatherAutomationManager.settings(for: pool.id).isEnabled(rule)
+                },
+                set: { isEnabled in
+                    Task {
+                        await weatherAutomationManager.setRule(rule, enabled: isEnabled, for: pool)
+                    }
+                }
+            ))
+            .labelsHidden()
+            .tint(Theme.Colors.poolTeal)
+            .disabled(weatherAutomationManager.isSyncing(poolID: pool.id))
+        }
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(Theme.Colors.adaptiveBackground(colorScheme), in: RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
+    }
+
+    private func openNotificationSettings() {
+        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else { return }
+        openURL(settingsURL)
     }
 
     // MARK: - Empty State
@@ -410,6 +667,10 @@ struct MyPoolsView: View {
         let allPools = (try? modelContext.fetch(descriptor)) ?? []
         pools = allPools.filter { $0.userId == userId }
         ensureActivePoolSelection()
+
+        Task {
+            await weatherAutomationManager.refreshAll(for: pools)
+        }
     }
 
     private func performSignOut() {
@@ -418,6 +679,10 @@ struct MyPoolsView: View {
         // Delete user's local pools (cascade removes readings/logs/notes)
         let descriptor = FetchDescriptor<Pool>()
         if let userPools = try? modelContext.fetch(descriptor) {
+            let poolIDs = userPools
+                .filter { $0.userId == userId }
+                .map(\.id)
+            weatherAutomationManager.clearAutomation(for: poolIDs)
             for pool in userPools where pool.userId == userId {
                 modelContext.delete(pool)
             }
@@ -456,6 +721,10 @@ struct MyPoolsView: View {
 
                 let descriptor = FetchDescriptor<Pool>()
                 if let userPools = try? modelContext.fetch(descriptor) {
+                    let poolIDs = userPools
+                        .filter { $0.userId == userId }
+                        .map(\.id)
+                    weatherAutomationManager.clearAutomation(for: poolIDs)
                     for pool in userPools where pool.userId == userId {
                         modelContext.delete(pool)
                     }
@@ -489,6 +758,50 @@ struct MyPoolsView: View {
         }
 
         appState.currentPool = pools.first
+    }
+
+    private func restorePurchases() {
+        Task {
+            do {
+                try await entitlementManager.restorePurchases()
+                if entitlementManager.hasStoreKitAccess {
+                    restorePurchasesMessage = "Purchases restored successfully. Pro is active."
+                } else if entitlementManager.accessTier == .complimentary {
+                    restorePurchasesMessage = "Complimentary Pro access is active on your account."
+                } else {
+                    restorePurchasesMessage = "No active subscriptions were found for this Apple ID."
+                }
+            } catch {
+                restorePurchasesMessage = "Could not restore purchases right now. Please try again."
+            }
+        }
+    }
+
+    private func openSubscriptions() {
+        guard let url = URL(string: "https://apps.apple.com/account/subscriptions") else { return }
+        openURL(url)
+    }
+
+    private var entitlementHeadline: String {
+        switch entitlementManager.accessTier {
+        case .free:
+            return "Free plan active. Upgrade to unlock AI + advanced insights."
+        case .complimentary:
+            return "Complimentary Pro access is active for this account."
+        case .pro:
+            return "PoolBright Pro is active."
+        }
+    }
+
+    private var entitlementIconName: String {
+        switch entitlementManager.accessTier {
+        case .free:
+            return "sparkles"
+        case .complimentary:
+            return "gift.fill"
+        case .pro:
+            return "crown.fill"
+        }
     }
 }
 
@@ -966,8 +1279,9 @@ private struct WaterBodyEditorSheet: View {
                     validationMessage = "Location couldn't be verified yet. Saved without live weather coordinates."
                 }
 
-                // Best-effort backend sync for authenticated users
-                if AuthManager.shared.isAuthenticated {
+                // Best-effort backend sync for Pro accounts only.
+                if AuthManager.shared.isAuthenticated,
+                   EntitlementManager.shared.hasAccess(to: .cloudSync) {
                     let poolId = newPool.id
                     let request = CreatePoolRequest(
                         name: newPool.name,
@@ -1021,6 +1335,7 @@ private struct WaterBodyEditorSheet: View {
             .filter { $0.userId == userId }
             .first(where: { $0.id != editingPool.id })
 
+        WeatherAutomationManager.shared.clearAutomation(for: editingPool.id)
         modelContext.delete(editingPool)
 
         do {
@@ -1043,5 +1358,16 @@ private struct WaterBodyEditorSheet: View {
         MyPoolsView(appState: AppState())
     }
     .environment(AppState())
-    .modelContainer(for: [Pool.self, Reading.self, MutationRecord.self, ChemicalLog.self, PoolNote.self], inMemory: true)
+    .modelContainer(
+        for: [
+            Pool.self,
+            Reading.self,
+            MutationRecord.self,
+            ChemicalLog.self,
+            PoolNote.self,
+            TreatmentMission.self,
+            TreatmentMissionEvent.self
+        ],
+        inMemory: true
+    )
 }

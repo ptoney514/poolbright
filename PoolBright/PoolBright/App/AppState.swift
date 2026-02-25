@@ -1,5 +1,11 @@
 import SwiftUI
 
+enum RootAppFlow {
+    case onboarding
+    case authentication
+    case main
+}
+
 enum Tab: String, CaseIterable, Identifiable {
     case home
     case test
@@ -65,4 +71,14 @@ final class AppState {
 
     var selectedTab: Tab = .home
     var currentPool: Pool?
+
+    var rootFlow: RootAppFlow {
+        if !hasCompletedOnboarding {
+            return .onboarding
+        }
+        if !hasAuthenticated {
+            return .authentication
+        }
+        return .main
+    }
 }

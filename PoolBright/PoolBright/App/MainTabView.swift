@@ -15,6 +15,8 @@ struct MainTabView: View {
     @State private var showingQuickActions = false
     @State private var quickActionAlert: QuickActionAlert?
     @State private var quickActionModal: QuickActionModal?
+    @State private var showingPaywall = false
+    @State private var entitlementManager = EntitlementManager.shared
 
     var body: some View {
         @Bindable var appState = appState
@@ -42,7 +44,13 @@ struct MainTabView: View {
 
                 NavigationStack {
                     if appState.currentPool != nil {
-                        InsightsView(appState: appState)
+                        if entitlementManager.hasAccess(to: .advancedInsights) {
+                            InsightsView(appState: appState)
+                        } else {
+                            InsightsLockedView {
+                                showingPaywall = true
+                            }
+                        }
                     } else {
                         EmptyStateView(
                             icon: "chart.line.uptrend.xyaxis",
@@ -85,6 +93,9 @@ struct MainTabView: View {
             }
             .presentationDetents([.height(320)])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PremiumPaywallView(context: .insights)
         }
         .sheet(item: $quickActionModal) { modal in
             switch modal {
@@ -182,6 +193,65 @@ struct MainTabView: View {
             .maxY ?? keyboardFrame.maxY
         let overlap = screenMaxY - keyboardFrame.minY
         return max(0, overlap)
+    }
+}
+
+private struct InsightsLockedView: View {
+    let onUpgrade: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: Theme.Spacing.lg) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    Text("Insights")
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                    Text("Advanced trend intelligence is available in PoolBright Pro.")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, Theme.Spacing.md)
+
+                PremiumFeatureLockCard(
+                    title: "Unlock Pro Insights",
+                    subtitle: "See stability scoring, weather-aware recommendations, and mission snapshots across time windows.",
+                    buttonTitle: "View Plans",
+                    icon: "chart.line.uptrend.xyaxis.circle.fill",
+                    action: onUpgrade
+                )
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    Text("Included with Pro")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                    lockedBenefitRow(icon: "clock.arrow.trianglehead.counterclockwise.rotate.90", text: "Historical chemistry trend windows")
+                    lockedBenefitRow(icon: "cloud.sun.rain.fill", text: "Weather impact intelligence with strategy prompts")
+                    lockedBenefitRow(icon: "scope", text: "Mission progress snapshots and confidence tracking")
+                }
+                .padding(Theme.Spacing.md)
+                .adaptiveCardStyle(colorScheme)
+            }
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.bottom, 124)
+        }
+        .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
+    }
+
+    private func lockedBenefitRow(icon: String, text: String) -> some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Image(systemName: icon)
+                .foregroundStyle(Theme.Colors.poolTeal)
+                .font(.caption)
+            Text(text)
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+            Spacer()
+        }
     }
 }
 
@@ -628,5 +698,15 @@ private struct QuickActionsSheet: View {
 #Preview {
     MainTabView()
         .environment(AppState())
-        .modelContainer(for: [Pool.self, Reading.self, MutationRecord.self, ChemicalLog.self, PoolNote.self])
+        .modelContainer(
+            for: [
+                Pool.self,
+                Reading.self,
+                MutationRecord.self,
+                ChemicalLog.self,
+                PoolNote.self,
+                TreatmentMission.self,
+                TreatmentMissionEvent.self
+            ]
+        )
 }
