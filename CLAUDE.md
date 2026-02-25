@@ -11,10 +11,10 @@ PoolBright is a pool water chemistry management app: an iOS SwiftUI client with 
 ### iOS (Xcode project at `PoolBright/PoolBright.xcodeproj`)
 ```bash
 # Run all unit tests
-xcodebuild test -scheme PoolBright -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+xcodebuild test -scheme PoolBright -project PoolBright/PoolBright.xcodeproj -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 
 # Build only
-xcodebuild build -scheme PoolBright -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+xcodebuild build -scheme PoolBright -project PoolBright/PoolBright.xcodeproj -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
 Tests use **Swift Testing** (`@Suite`, `@Test`, `#expect`) — not XCTest. Test files are in `PoolBright/PoolBrightTests/`.
