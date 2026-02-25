@@ -7,6 +7,6 @@ compatibility_date = "2025-12-01"
 # DATABASE_URL set via `wrangler secret put DATABASE_URL`
 RESEND_FROM_EMAIL = "PoolBright <noreply@example.com>"
 RESET_PASSWORD_URL_BASE = "poolbright://reset-password?token={token}"
-APP_ENV = "development"
+APP_ENV = "production"
 CORS_ALLOWED_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
 APPLE_BUNDLE_ID = "com.poolbright.app"
