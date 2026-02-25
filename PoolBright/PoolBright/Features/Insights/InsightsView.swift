@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import SwiftData
 
 struct InsightsView: View {
     @Bindable var appState: AppState
@@ -9,6 +10,8 @@ struct InsightsView: View {
     @State private var selectedMetric: ChartMetric = .fc
     @State private var weatherService = WeatherService()
     @State private var weatherAlerts: [WeatherAlert] = []
+    @State private var activeMission: TreatmentMission?
+    @State private var recentMissionEvents: [TreatmentMissionEvent] = []
     @State private var appeared = false
 
     private var pool: Pool? { appState.currentPool }
@@ -42,14 +45,19 @@ struct InsightsView: View {
                 stabilityHeroCard
                     .staggeredAppear(index: 1, appeared: appeared)
 
-                metricTrendCard
-                    .staggeredAppear(index: 2, appeared: appeared)
+                if let mission = activeMission {
+                    missionFocusCard(mission)
+                        .staggeredAppear(index: 2, appeared: appeared)
+                }
 
-                weatherImpactCard
+                metricTrendCard
                     .staggeredAppear(index: 3, appeared: appeared)
 
-                recommendationsCard
+                weatherImpactCard
                     .staggeredAppear(index: 4, appeared: appeared)
+
+                recommendationsCard
+                    .staggeredAppear(index: 5, appeared: appeared)
 
                 if let pool {
                     NavigationLink {
@@ -70,7 +78,7 @@ struct InsightsView: View {
                         .adaptiveCardStyle(colorScheme)
                     }
                     .buttonStyle(.plain)
-                    .staggeredAppear(index: 5, appeared: appeared)
+                    .staggeredAppear(index: 6, appeared: appeared)
                 }
             }
             .padding(.horizontal, Theme.Spacing.md)
@@ -84,9 +92,11 @@ struct InsightsView: View {
                 appeared = true
             }
             refreshWeather(for: appState.currentPool)
+            refreshMissionSnapshot()
         }
         .onChange(of: appState.currentPool?.id) { _, _ in
             refreshWeather(for: appState.currentPool)
+            refreshMissionSnapshot()
         }
         .onChange(of: selectedWindow) { _, _ in
             withAnimation(Theme.Animations.snappy) {}
@@ -190,6 +200,111 @@ struct InsightsView: View {
             }
         }
         .frame(width: 106, height: 106)
+    }
+
+    // MARK: - Mission Focus
+
+    private func missionFocusCard(_ mission: TreatmentMission) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label("Active Mission", systemImage: "scope")
+                    .font(Theme.Typography.footnote)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white.opacity(0.82))
+
+                Spacer()
+
+                Text(mission.phase.label)
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxxs)
+                    .background(.white.opacity(0.2), in: Capsule())
+            }
+
+            Text(mission.title)
+                .font(Theme.Typography.headline)
+                .foregroundStyle(.white)
+
+            Text(mission.aiCoachMessage)
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(.white.opacity(0.9))
+
+            HStack(spacing: Theme.Spacing.sm) {
+                Label("Confidence \(mission.confidenceScore)%", systemImage: "chart.line.uptrend.xyaxis")
+                if let nextCheck = mission.nextCheckAt {
+                    Label("Next check \(nextCheck.relativeDescription)", systemImage: "clock")
+                }
+            }
+            .font(Theme.Typography.caption)
+            .foregroundStyle(.white.opacity(0.84))
+
+            if !recentMissionEvents.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    ForEach(recentMissionEvents.prefix(2), id: \.id) { event in
+                        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+                            Image(systemName: missionEventIcon(event.kind))
+                                .foregroundStyle(.white.opacity(0.86))
+                                .font(.caption)
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                                Text(event.title)
+                                    .font(Theme.Typography.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.white.opacity(0.95))
+                                Text(event.createdAt.relativeDescription)
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(.white.opacity(0.75))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let shareURL = missionShareURL(for: mission) {
+                Divider()
+                    .overlay(.white.opacity(0.24))
+
+                if AuthManager.shared.isAuthenticated {
+                    ShareLink(item: shareURL) {
+                        Label("Share Mission Status", systemImage: "square.and.arrow.up")
+                            .font(Theme.Typography.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Theme.Colors.poolTeal)
+                            .padding(.horizontal, Theme.Spacing.sm)
+                            .padding(.vertical, Theme.Spacing.xs)
+                            .background(.white, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Label("Sign in from My Pools to share mission status links.", systemImage: "person.badge.key.fill")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .background(
+            LinearGradient(
+                colors: [Theme.Colors.blueDepth.opacity(0.95), Theme.Colors.poolTeal.opacity(0.92)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
+                .stroke(Theme.Colors.glassStroke.opacity(0.82), lineWidth: 0.8)
+        )
+        .shadow(color: Theme.Colors.midnight.opacity(0.25), radius: 12, x: 0, y: 6)
+    }
+
+    private func missionShareURL(for mission: TreatmentMission) -> URL? {
+        MissionShareLinkBuilder.makeReadOnlyShareURL(
+            poolName: pool?.name ?? "Pool",
+            mission: mission,
+            latestEvent: recentMissionEvents.first
+        )
     }
 
     // MARK: - Metric Trend
@@ -521,6 +636,56 @@ struct InsightsView: View {
         case .other: "cloud.sun.fill"
         }
     }
+
+    private func refreshMissionSnapshot() {
+        guard let pool else {
+            activeMission = nil
+            recentMissionEvents = []
+            return
+        }
+
+        let poolId = pool.id
+        let slamRaw = TreatmentMissionType.slam.rawValue
+        let activeRaw = TreatmentMissionStatus.active.rawValue
+        let missionDescriptor = FetchDescriptor<TreatmentMission>(
+            predicate: #Predicate { mission in
+                mission.poolId == poolId &&
+                mission.typeRaw == slamRaw &&
+                mission.statusRaw == activeRaw
+            },
+            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
+        )
+
+        activeMission = (try? modelContext.fetch(missionDescriptor))?.first
+        guard let mission = activeMission else {
+            recentMissionEvents = []
+            return
+        }
+
+        let eventDescriptor = FetchDescriptor<TreatmentMissionEvent>(
+            predicate: #Predicate { event in
+                event.poolId == poolId
+            },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+
+        let poolEvents = (try? modelContext.fetch(eventDescriptor)) ?? []
+        recentMissionEvents = poolEvents
+            .filter { $0.mission?.id == mission.id }
+            .prefix(4)
+            .map { $0 }
+    }
+
+    private func missionEventIcon(_ kind: MissionEventKind) -> String {
+        switch kind {
+        case .missionStarted: "flag.fill"
+        case .testLogged: "testtube.2"
+        case .chemicalAdded: "drop.fill"
+        case .note: "note.text"
+        case .phaseAdvanced: "arrow.triangle.2.circlepath"
+        case .missionCompleted: "checkmark.seal.fill"
+        }
+    }
 }
 
 private enum InsightsWindow: String, CaseIterable, Identifiable {
@@ -611,5 +776,16 @@ private struct InsightPill: View {
         InsightsView(appState: AppState())
     }
     .environment(AppState())
-    .modelContainer(for: [Pool.self, Reading.self, MutationRecord.self, ChemicalLog.self, PoolNote.self], inMemory: true)
+    .modelContainer(
+        for: [
+            Pool.self,
+            Reading.self,
+            MutationRecord.self,
+            ChemicalLog.self,
+            PoolNote.self,
+            TreatmentMission.self,
+            TreatmentMissionEvent.self
+        ],
+        inMemory: true
+    )
 }

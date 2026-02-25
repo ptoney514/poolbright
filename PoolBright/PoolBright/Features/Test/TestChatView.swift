@@ -8,6 +8,9 @@ struct TestChatView: View {
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var isInputFocused: Bool
     @State private var keyboardHeight: CGFloat = 0
+    @State private var showingPaywall = false
+    @State private var showingAuthSheet = false
+    @State private var entitlementManager = EntitlementManager.shared
 
     private let bottomAnchorID = "chat-bottom-anchor"
     private let tabBarClearance: CGFloat = 64
@@ -16,6 +19,27 @@ struct TestChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: Theme.Spacing.sm) {
+                    if vm.hasActiveMission {
+                        if entitlementManager.hasAccess(to: .missionCoach) {
+                            MissionCommandCard(vm: vm) {
+                                showingAuthSheet = true
+                            }
+                            .padding(.horizontal, Theme.Spacing.md)
+                            .padding(.top, Theme.Spacing.xs)
+                        } else {
+                            PremiumFeatureLockCard(
+                                title: "Mission Coach is Pro",
+                                subtitle: "Use guided SLAM checkpoint commands and mission automation with PoolBright Pro.",
+                                buttonTitle: "Unlock Mission Coach",
+                                icon: "scope"
+                            ) {
+                                showingPaywall = true
+                            }
+                            .padding(.horizontal, Theme.Spacing.md)
+                            .padding(.top, Theme.Spacing.xs)
+                        }
+                    }
+
                     ForEach(vm.messages) { message in
                         ChatBubbleView(message: message)
                             .id(message.id)
@@ -38,6 +62,12 @@ struct TestChatView: View {
                     .padding(.bottom, keyboardHeight > 0 ? 0 : tabBarClearance)
                     .background(.ultraThinMaterial)
             }
+            .sheet(isPresented: $showingPaywall) {
+                PremiumPaywallView(context: .mission)
+            }
+            .sheet(isPresented: $showingAuthSheet) {
+                SignInView(allowsGuestContinue: false)
+            }
             .onChange(of: vm.messages.count) {
                 scrollToBottom(proxy)
             }
@@ -50,6 +80,11 @@ struct TestChatView: View {
             .onChange(of: isInputFocused) {
                 if isInputFocused {
                     scrollToBottom(proxy)
+                }
+            }
+            .onChange(of: AuthManager.shared.isAuthenticated) { _, isAuthenticated in
+                if isAuthenticated {
+                    showingAuthSheet = false
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { notification in
@@ -227,6 +262,202 @@ private struct TypingIndicator: View {
         .padding(.horizontal, Theme.Spacing.md)
         .onReceive(timer) { _ in
             activeDot = (activeDot + 1) % 3
+        }
+    }
+}
+
+// MARK: - Mission Command Card
+
+private struct MissionCommandCard: View {
+    @Bindable var vm: TestChatViewModel
+    let onRequireAuth: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                    Text("Treatment Mission")
+                        .font(Theme.Typography.caption)
+                        .fontWeight(.semibold)
+                        .textCase(.uppercase)
+                        .tracking(1.1)
+                        .foregroundStyle(.white.opacity(0.76))
+
+                    Text(vm.missionHeaderText)
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(.white)
+                }
+
+                Spacer()
+
+                Text(vm.missionPhaseLabel)
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxxs)
+                    .background(.white.opacity(0.2), in: Capsule())
+            }
+
+            ProgressView(value: vm.missionProgress)
+                .tint(.white)
+                .scaleEffect(y: 1.25)
+
+            Text(vm.missionCoachText)
+                .font(Theme.Typography.footnote)
+                .foregroundStyle(.white.opacity(0.9))
+
+            HStack(spacing: Theme.Spacing.xs) {
+                Image(systemName: "clock")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.86))
+                Text("Next checkpoint: \(vm.missionNextCheckText)")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.white.opacity(0.86))
+            }
+
+            if !vm.missionEvents.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    ForEach(vm.missionEvents.prefix(3), id: \.id) { event in
+                        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+                            Image(systemName: icon(for: event.kind))
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 14)
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                                Text(event.title)
+                                    .font(Theme.Typography.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.white.opacity(0.92))
+                                Text(event.createdAt.relativeDescription)
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(.white.opacity(0.72))
+                            }
+                        }
+                    }
+                }
+                .padding(.top, Theme.Spacing.xxxs)
+            }
+
+            HStack(spacing: Theme.Spacing.xs) {
+                missionActionButton(
+                    title: "Log Dose",
+                    systemImage: "drop.fill",
+                    background: .white.opacity(0.18)
+                ) {
+                    vm.logMissionChemicalAdded()
+                }
+
+                missionActionButton(
+                    title: "Retest Now",
+                    systemImage: "testtube.2",
+                    foreground: Theme.Colors.poolTeal
+                ) {
+                    vm.launchRetestFlowFromMission()
+                }
+
+                missionActionButton(
+                    title: "Complete",
+                    systemImage: "checkmark.seal.fill",
+                    background: Theme.Colors.success.opacity(0.3)
+                ) {
+                    vm.completeMissionFromTest()
+                }
+            }
+
+            if let shareURL = vm.readOnlyMissionShareURL {
+                Divider()
+                    .overlay(.white.opacity(0.28))
+
+                HStack(spacing: Theme.Spacing.xs) {
+                    if AuthManager.shared.isAuthenticated {
+                        ShareLink(item: shareURL) {
+                            Label("Share Status", systemImage: "square.and.arrow.up")
+                                .font(Theme.Typography.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Theme.Colors.poolTeal)
+                                .padding(.horizontal, Theme.Spacing.sm)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .frame(maxWidth: .infinity)
+                                .background(.white, in: RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        missionActionButton(
+                            title: "Sign In to Share",
+                            systemImage: "person.badge.key.fill",
+                            foreground: Theme.Colors.poolTeal
+                        ) {
+                            onRequireAuth()
+                        }
+                    }
+
+                    missionActionButton(
+                        title: "Preview Web",
+                        systemImage: "safari.fill",
+                        background: .white.opacity(0.2)
+                    ) {
+                        openURL(shareURL)
+                    }
+                }
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .background(
+            LinearGradient(
+                colors: [Theme.Colors.blueDepth.opacity(0.96), Theme.Colors.azure.opacity(0.95)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
+                .stroke(Theme.Colors.glassStroke.opacity(0.82), lineWidth: 0.8)
+        )
+        .shadow(color: Theme.Colors.midnight.opacity(colorScheme == .dark ? 0.5 : 0.28), radius: 12, x: 0, y: 6)
+    }
+
+    private func missionActionButton(
+        title: String,
+        systemImage: String,
+        background: Color = .white,
+        foreground: Color = .white,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            HapticManager.impact(.light)
+            action()
+        } label: {
+            HStack(spacing: Theme.Spacing.xxxs) {
+                Image(systemName: systemImage)
+                    .font(.caption)
+                Text(title)
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.semibold)
+            }
+            .foregroundStyle(foreground)
+            .padding(.horizontal, Theme.Spacing.sm)
+            .padding(.vertical, Theme.Spacing.xs)
+            .frame(maxWidth: .infinity)
+            .background(
+                background,
+                in: RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func icon(for kind: MissionEventKind) -> String {
+        switch kind {
+        case .missionStarted: "flag.fill"
+        case .testLogged: "testtube.2"
+        case .chemicalAdded: "drop.fill"
+        case .note: "note.text"
+        case .phaseAdvanced: "arrow.triangle.2.circlepath"
+        case .missionCompleted: "checkmark.seal.fill"
         }
     }
 }

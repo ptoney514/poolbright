@@ -15,13 +15,57 @@ export const users = pgTable("users", {
   appleUserId: text("apple_user_id").unique(),
   email: text("email").unique(),
   displayName: text("display_name"),
+  manualComp: boolean("manual_comp").notNull().default(false),
+  manualCompReason: text("manual_comp_reason"),
+  manualCompExpiresAt: timestamp("manual_comp_expires_at", { withTimezone: true }),
   passwordHash: text("password_hash"),
   passwordUpdatedAt: timestamp("password_updated_at", { withTimezone: true }),
   resetTokenHash: text("reset_token_hash"),
   resetTokenExpiresAt: timestamp("reset_token_expires_at", { withTimezone: true }),
+  appStoreOriginalTransactionId: text("app_store_original_transaction_id"),
+  appStoreProductId: text("app_store_product_id"),
+  appStoreExpiresAt: timestamp("app_store_expires_at", { withTimezone: true }),
+  appStoreEnvironment: text("app_store_environment"),
+  appStoreLastVerifiedAt: timestamp("app_store_last_verified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
+
+export const refreshTokens = pgTable(
+  "refresh_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    replacedByTokenHash: text("replaced_by_token_hash"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index("idx_refresh_tokens_user_id").on(table.userId),
+    index("idx_refresh_tokens_expires_at").on(table.expiresAt),
+  ]
+);
+
+export const revokedAccessTokens = pgTable(
+  "revoked_access_tokens",
+  {
+    jti: text("jti").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index("idx_revoked_access_tokens_user_id").on(table.userId),
+    index("idx_revoked_access_tokens_expires_at").on(table.expiresAt),
+  ]
+);
 
 export const pools = pgTable(
   "pools",

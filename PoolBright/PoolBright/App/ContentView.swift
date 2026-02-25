@@ -6,12 +6,13 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if !appState.hasAuthenticated {
-                SignInView()
-            } else if appState.hasCompletedOnboarding {
-                MainTabView()
-            } else {
+            switch appState.rootFlow {
+            case .onboarding:
                 OnboardingFlowView(appState: appState)
+            case .authentication:
+                AuthEntryView()
+            case .main:
+                MainTabView()
             }
 
             if isShowingSplash {
@@ -37,7 +38,6 @@ struct ContentView: View {
             if !isAuth {
                 appState.currentPool = nil
                 appState.hasAuthenticated = false
-                appState.hasCompletedOnboarding = false
             }
         }
     }

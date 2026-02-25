@@ -5,6 +5,10 @@ actor APIClient {
 
     let baseURL: String
     private var authToken: String?
+    private var refreshToken: String?
+
+    private var isRefreshingSession = false
+    private var refreshWaiters: [CheckedContinuation<Bool, Never>] = []
 
     private let decoder: JSONDecoder = {
         let d = JSONDecoder()
@@ -24,14 +28,28 @@ actor APIClient {
         self.baseURL = baseURL
     }
 
-    // MARK: - Token Management
+    // MARK: - Session Management
+
+    func setSessionTokens(accessToken: String?, refreshToken: String?) {
+        self.authToken = accessToken
+        self.refreshToken = refreshToken
+    }
 
     func setAuthToken(_ token: String) {
         self.authToken = token
     }
 
+    func setRefreshToken(_ token: String) {
+        self.refreshToken = token
+    }
+
     func clearAuthToken() {
         self.authToken = nil
+    }
+
+    func clearSessionTokens() {
+        self.authToken = nil
+        self.refreshToken = nil
     }
 
     // MARK: - Auth Endpoints
@@ -42,22 +60,26 @@ actor APIClient {
             password: password,
             displayName: displayName
         )
-        return try await post(
+        let response = try await post(
             "/auth/signup",
             body: request,
             as: AuthResponse.self,
             includeAuthToken: false
         )
+        applySessionFromAuthResponse(response)
+        return response
     }
 
     func login(email: String, password: String) async throws -> AuthResponse {
         let request = LoginRequest(email: email, password: password)
-        return try await post(
+        let response = try await post(
             "/auth/login",
             body: request,
             as: AuthResponse.self,
             includeAuthToken: false
         )
+        applySessionFromAuthResponse(response)
+        return response
     }
 
     func signInWithApple(
@@ -72,12 +94,37 @@ actor APIClient {
             email: email,
             displayName: displayName
         )
-        return try await post(
+        let response = try await post(
             "/auth/apple",
             body: request,
             as: AuthResponse.self,
             includeAuthToken: false
         )
+        applySessionFromAuthResponse(response)
+        return response
+    }
+
+    @discardableResult
+    func refreshSession() async throws -> AuthResponse {
+        guard let refreshToken else {
+            throw APIError.unauthorized
+        }
+
+        let response = try await performRefreshSession(refreshToken: refreshToken)
+        applySessionFromAuthResponse(response)
+        return response
+    }
+
+    func logout() async {
+        do {
+            var request = try makeRequest(path: "/auth/logout", method: "POST", includeAuthToken: true)
+            request.httpBody = try encoder.encode(EmptyBody())
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            _ = try await URLSession.shared.data(for: request)
+        } catch {
+            // Best effort only. Local sign-out still clears credentials.
+        }
+        clearSessionTokens()
     }
 
     func requestPasswordReset(email: String) async throws -> AuthMessageResponse {
@@ -92,16 +139,33 @@ actor APIClient {
 
     func resetPassword(token: String, newPassword: String) async throws -> AuthResponse {
         let request = ResetPasswordRequest(token: token, newPassword: newPassword)
-        return try await post(
+        let response = try await post(
             "/auth/reset-password",
             body: request,
             as: AuthResponse.self,
             includeAuthToken: false
         )
+        applySessionFromAuthResponse(response)
+        return response
+    }
+
+    func syncAppStoreReceipt(receiptData: String) async throws -> APIEntitlementsResponse {
+        let request = ReceiptSyncRequest(receiptData: receiptData)
+        return try await post(
+            "/auth/receipt/ios",
+            body: request,
+            as: APIEntitlementsResponse.self,
+            includeAuthToken: true
+        )
+    }
+
+    func fetchEntitlements() async throws -> APIEntitlementsResponse {
+        try await get("/auth/entitlements", as: APIEntitlementsResponse.self)
     }
 
     func deleteAccount() async throws {
         try await delete("/auth/account")
+        clearSessionTokens()
     }
 
     // MARK: - Pool Endpoints
@@ -163,18 +227,34 @@ actor APIClient {
         return try await execute(request, as: type)
     }
 
-    private func delete(_ path: String, includeAuthToken: Bool = true) async throws {
+    private func delete(
+        _ path: String,
+        includeAuthToken: Bool = true,
+        allowTokenRefresh: Bool = true
+    ) async throws {
         let request = try makeRequest(path: path, method: "DELETE", includeAuthToken: includeAuthToken)
         let (data, response) = try await URLSession.shared.data(for: request)
+
         guard let http = response as? HTTPURLResponse else {
             throw APIError.networkError("Invalid response")
         }
+
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401,
+               allowTokenRefresh,
+               request.value(forHTTPHeaderField: "Authorization") != nil,
+               await tryRefreshSession() {
+                return try await delete(path, includeAuthToken: includeAuthToken, allowTokenRefresh: false)
+            }
+
             if http.statusCode == 401 {
-                self.authToken = nil
-                await MainActor.run { AuthManager.shared.signOut() }
+                clearSessionTokens()
+                await MainActor.run {
+                    AuthManager.shared.signOut()
+                }
                 throw APIError.unauthorized
             }
+
             let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
             throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
         }
@@ -196,7 +276,11 @@ actor APIClient {
         return request
     }
 
-    private func execute<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
+    private func execute<T: Decodable>(
+        _ request: URLRequest,
+        as type: T.Type,
+        allowTokenRefresh: Bool = true
+    ) async throws -> T {
         let (data, response) = try await URLSession.shared.data(for: request)
 
         guard let http = response as? HTTPURLResponse else {
@@ -204,13 +288,25 @@ actor APIClient {
         }
 
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401,
+               allowTokenRefresh,
+               request.value(forHTTPHeaderField: "Authorization") != nil,
+               await tryRefreshSession() {
+                var retriedRequest = request
+                if let authToken {
+                    retriedRequest.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+                }
+                return try await execute(retriedRequest, as: type, allowTokenRefresh: false)
+            }
+
             if http.statusCode == 401 {
-                self.authToken = nil
+                clearSessionTokens()
                 await MainActor.run {
                     AuthManager.shared.signOut()
                 }
                 throw APIError.unauthorized
             }
+
             let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
             throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
         }
@@ -220,6 +316,69 @@ actor APIClient {
         } catch {
             throw APIError.decodingError(error.localizedDescription)
         }
+    }
+
+    private func tryRefreshSession() async -> Bool {
+        if isRefreshingSession {
+            return await withCheckedContinuation { continuation in
+                refreshWaiters.append(continuation)
+            }
+        }
+
+        isRefreshingSession = true
+        defer {
+            isRefreshingSession = false
+        }
+
+        let success: Bool
+        if let refreshToken {
+            do {
+                let response = try await performRefreshSession(refreshToken: refreshToken)
+                applySessionFromAuthResponse(response)
+                success = true
+            } catch {
+                success = false
+            }
+        } else {
+            success = false
+        }
+
+        let waiters = refreshWaiters
+        refreshWaiters.removeAll(keepingCapacity: false)
+        for waiter in waiters {
+            waiter.resume(returning: success)
+        }
+
+        return success
+    }
+
+    private func performRefreshSession(refreshToken: String) async throws -> AuthResponse {
+        let refreshRequest = RefreshTokenRequest(refreshToken: refreshToken)
+        var request = try makeRequest(path: "/auth/refresh", method: "POST", includeAuthToken: false)
+        request.httpBody = try encoder.encode(refreshRequest)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.networkError("Invalid response")
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
+            throw APIError.serverError(http.statusCode, errorBody?.error ?? "Session refresh failed")
+        }
+
+        do {
+            return try decoder.decode(AuthResponse.self, from: data)
+        } catch {
+            throw APIError.decodingError(error.localizedDescription)
+        }
+    }
+
+    private func applySessionFromAuthResponse(_ response: AuthResponse) {
+        authToken = response.accessToken
+        refreshToken = response.refreshToken
+        _ = KeychainTokenStore.saveToken(response.accessToken)
+        _ = KeychainTokenStore.saveRefreshToken(response.refreshToken)
     }
 
     // MARK: - Error Types
@@ -266,6 +425,15 @@ struct APIUser: Codable {
     let id: String
     let email: String?
     let displayName: String?
+    let manualComp: Bool?
+    let manualCompReason: String?
+    let manualCompExpiresAt: Date?
+    let appStoreActive: Bool?
+    let appStoreProductId: String?
+    let appStoreExpiresAt: Date?
+    let appStoreEnvironment: String?
+    let hasProAccess: Bool?
+    let accessTier: String?
 }
 
 struct APIReading: Codable {
@@ -343,6 +511,20 @@ struct ResetPasswordRequest: Encodable {
     let newPassword: String
 }
 
+struct RefreshTokenRequest: Encodable {
+    let refreshToken: String
+}
+
+struct ReceiptSyncRequest: Encodable {
+    let receiptData: String
+}
+
+struct EmptyBody: Encodable {}
+
+struct SuccessResponse: Decodable {
+    let success: Bool
+}
+
 struct PoolsResponse: Decodable {
     let pools: [APIPool]
 }
@@ -368,8 +550,95 @@ struct PaginatedReadings: Decodable {
 }
 
 struct AuthResponse: Decodable {
-    let token: String
+    let accessToken: String
+    let refreshToken: String
     let user: APIUser
+
+    var token: String {
+        accessToken
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case accessToken
+        case refreshToken
+        case token
+        case user
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        accessToken = try container.decodeIfPresent(String.self, forKey: .accessToken)
+            ?? container.decode(String.self, forKey: .token)
+        refreshToken = try container.decode(String.self, forKey: .refreshToken)
+        user = try container.decode(APIUser.self, forKey: .user)
+    }
+}
+
+struct APIEntitlementsResponse: Decodable {
+    let manualComp: Bool
+    let manualCompReason: String?
+    let manualCompExpiresAt: Date?
+    let appStoreActive: Bool
+    let appStoreProductId: String?
+    let appStoreExpiresAt: Date?
+    let appStoreEnvironment: String?
+    let hasProAccess: Bool
+    let accessTier: String
+
+    private enum CodingKeys: String, CodingKey {
+        case manualComp
+        case manualCompReason
+        case manualCompExpiresAt
+        case appStoreActive
+        case appStoreProductId
+        case appStoreExpiresAt
+        case appStoreEnvironment
+        case hasProAccess
+        case accessTier
+        case entitlements
+    }
+
+    private struct NestedEntitlements: Decodable {
+        let manualComp: Bool?
+        let manualCompReason: String?
+        let manualCompExpiresAt: Date?
+        let appStoreActive: Bool?
+        let appStoreProductId: String?
+        let appStoreExpiresAt: Date?
+        let appStoreEnvironment: String?
+        let hasProAccess: Bool?
+        let accessTier: String?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let nested = try container.decodeIfPresent(NestedEntitlements.self, forKey: .entitlements)
+
+        manualComp = try container.decodeIfPresent(Bool.self, forKey: .manualComp)
+            ?? nested?.manualComp
+            ?? false
+        manualCompReason = try container.decodeIfPresent(String.self, forKey: .manualCompReason)
+            ?? nested?.manualCompReason
+        manualCompExpiresAt = try container.decodeIfPresent(Date.self, forKey: .manualCompExpiresAt)
+            ?? nested?.manualCompExpiresAt
+
+        appStoreActive = try container.decodeIfPresent(Bool.self, forKey: .appStoreActive)
+            ?? nested?.appStoreActive
+            ?? false
+        appStoreProductId = try container.decodeIfPresent(String.self, forKey: .appStoreProductId)
+            ?? nested?.appStoreProductId
+        appStoreExpiresAt = try container.decodeIfPresent(Date.self, forKey: .appStoreExpiresAt)
+            ?? nested?.appStoreExpiresAt
+        appStoreEnvironment = try container.decodeIfPresent(String.self, forKey: .appStoreEnvironment)
+            ?? nested?.appStoreEnvironment
+
+        hasProAccess = try container.decodeIfPresent(Bool.self, forKey: .hasProAccess)
+            ?? nested?.hasProAccess
+            ?? manualComp
+        accessTier = try container.decodeIfPresent(String.self, forKey: .accessTier)
+            ?? nested?.accessTier
+            ?? (hasProAccess ? "pro" : "free")
+    }
 }
 
 struct AuthMessageResponse: Decodable {

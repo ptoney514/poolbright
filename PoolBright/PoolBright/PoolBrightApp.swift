@@ -9,7 +9,20 @@ struct PoolBrightApp: App {
         WindowGroup {
             ContentView()
                 .environment(appState)
+                .task {
+                    EntitlementManager.shared.start()
+                }
         }
-        .modelContainer(for: [Pool.self, Reading.self, MutationRecord.self, ChemicalLog.self, PoolNote.self])
+        .modelContainer(
+            for: [
+                Pool.self,
+                Reading.self,
+                MutationRecord.self,
+                ChemicalLog.self,
+                PoolNote.self,
+                TreatmentMission.self,
+                TreatmentMissionEvent.self
+            ]
+        )
     }
 }

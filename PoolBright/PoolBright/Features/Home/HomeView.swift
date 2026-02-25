@@ -9,6 +9,9 @@ struct HomeView: View {
     @State private var weatherAlerts: [WeatherAlert] = []
     @State private var appeared = false
     @State private var animateHeaderOrb = false
+    @State private var showingAccountSheet = false
+    @State private var showingPaywall = false
+    @State private var entitlementManager = EntitlementManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
     private let tabBarClearance: CGFloat = 86
@@ -23,26 +26,31 @@ struct HomeView: View {
                         poolStatusCard
                             .staggeredAppear(index: 0, appeared: appeared)
 
+                        if AuthManager.shared.isGuestMode {
+                            guestAccessCard
+                                .staggeredAppear(index: 1, appeared: appeared)
+                        }
+
                         weatherReadinessCard
-                            .staggeredAppear(index: 1, appeared: appeared)
+                            .staggeredAppear(index: 2, appeared: appeared)
 
                         if viewModel.hasReadings {
                             chemistryMiniCards
-                                .staggeredAppear(index: 2, appeared: appeared)
-
-                            aiInsightCard
                                 .staggeredAppear(index: 3, appeared: appeared)
 
-                            actionsSection
+                            aiInsightCard
                                 .staggeredAppear(index: 4, appeared: appeared)
+
+                            actionsSection
+                                .staggeredAppear(index: 5, appeared: appeared)
 
                             if !recentActivity.isEmpty {
                                 recentActivitySection
-                                    .staggeredAppear(index: 5, appeared: appeared)
+                                    .staggeredAppear(index: 6, appeared: appeared)
                             }
                         } else {
                             emptyStateSection
-                                .staggeredAppear(index: 2, appeared: appeared)
+                                .staggeredAppear(index: 3, appeared: appeared)
                         }
                     }
                     .padding(.horizontal, Theme.Spacing.md)
@@ -54,9 +62,20 @@ struct HomeView: View {
             .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
         }
         .ignoresSafeArea(edges: .top)
+        .sheet(isPresented: $showingAccountSheet) {
+            SignInView(allowsGuestContinue: false)
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PremiumPaywallView(context: .homeAI)
+        }
         .onChange(of: appState.currentPool) { _, newPool in
             viewModel.pool = newPool
             refreshWeather(for: newPool)
+        }
+        .onChange(of: AuthManager.shared.isAuthenticated) { _, isAuthenticated in
+            if isAuthenticated {
+                showingAccountSheet = false
+            }
         }
         .onAppear {
             viewModel.pool = appState.currentPool
@@ -173,6 +192,58 @@ struct HomeView: View {
         }
         .padding(Theme.Spacing.lg)
         .glassCard()
+    }
+
+    private var guestAccessCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label("Guest Mode", systemImage: "person.crop.circle.badge.questionmark")
+                    .font(Theme.Typography.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+
+                Spacer()
+
+                Text("Limited")
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxxs)
+                    .background(.white.opacity(0.22), in: Capsule())
+            }
+
+            Text("Sign in or create an account to sync pools, protect data across devices, and unlock premium AI features.")
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(.white.opacity(0.92))
+
+            Button {
+                showingAccountSheet = true
+                HapticManager.impact(.light)
+            } label: {
+                Text("Sign In / Sign Up")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.poolTeal)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.vertical, Theme.Spacing.sm)
+                    .background(.white, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(Theme.Spacing.lg)
+        .background(
+            LinearGradient(
+                colors: [Theme.Colors.azure.opacity(0.96), Theme.Colors.poolTeal.opacity(0.95)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
+                .stroke(Theme.Colors.glassStroke.opacity(0.8), lineWidth: 0.8)
+        )
+        .shadow(color: Theme.Colors.midnight.opacity(0.22), radius: 12, x: 0, y: 6)
     }
 
     @ViewBuilder
@@ -444,45 +515,57 @@ struct HomeView: View {
 
     // MARK: - AI Insight Card
 
+    @ViewBuilder
     private var aiInsightCard: some View {
-        Button {
-            HapticManager.impact(.light)
-            withAnimation(Theme.Animations.snappy) {
-                appState.selectedTab = .insights
-            }
-        } label: {
-            HStack(spacing: Theme.Spacing.md) {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(.white.opacity(0.2))
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
-
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("AI Insight")
-                        .font(Theme.Typography.footnote)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.white.opacity(0.8))
-
-                    Text(viewModel.statusSummary)
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
+        if entitlementManager.hasAccess(to: .aiRecommendations) {
+            Button {
+                HapticManager.impact(.light)
+                withAnimation(Theme.Animations.snappy) {
+                    appState.selectedTab = .insights
                 }
+            } label: {
+                HStack(spacing: Theme.Spacing.md) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.2))
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
 
-                Spacer(minLength: 0)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("AI Insight")
+                            .font(Theme.Typography.footnote)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.white.opacity(0.8))
 
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
+                        Text(viewModel.statusSummary)
+                            .font(Theme.Typography.subheadline)
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+                .padding(Theme.Spacing.md)
+                .background(Theme.Colors.aiGradient)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
+                .themed(shadow: Theme.Shadows.md)
             }
-            .padding(Theme.Spacing.md)
-            .background(Theme.Colors.aiGradient)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
-            .themed(shadow: Theme.Shadows.md)
+            .buttonStyle(.plain)
+        } else {
+            PremiumFeatureLockCard(
+                title: "AI Insight is Pro",
+                subtitle: "Unlock personalized AI recommendations and advanced analysis tied to your latest readings.",
+                buttonTitle: "Upgrade to Pro",
+                icon: "sparkles.rectangle.stack.fill"
+            ) {
+                showingPaywall = true
+            }
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Actions Section

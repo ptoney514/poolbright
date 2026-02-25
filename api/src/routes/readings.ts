@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { createDb } from "../db";
 import { readings, pools } from "../db/schema";
+import { requireProEntitlement } from "../middleware/entitlements";
 
 type Env = {
   Bindings: {
@@ -10,6 +11,8 @@ type Env = {
   };
   Variables: {
     userId: string;
+    tokenJti: string;
+    tokenExpiresAt: number;
   };
 };
 
@@ -139,7 +142,7 @@ readingRoutes.get("/pools/:id/readings", async (c) => {
 });
 
 // POST /pools/:id/readings — create a new reading
-readingRoutes.post("/pools/:id/readings", async (c) => {
+readingRoutes.post("/pools/:id/readings", requireProEntitlement, async (c) => {
   const userId = c.get("userId");
   const poolId = c.req.param("id");
 
@@ -184,7 +187,7 @@ readingRoutes.post("/pools/:id/readings", async (c) => {
 });
 
 // PUT /readings/:id — update a reading (for feedback/rating)
-readingRoutes.put("/readings/:id", async (c) => {
+readingRoutes.put("/readings/:id", requireProEntitlement, async (c) => {
   const userId = c.get("userId");
   const readingId = c.req.param("id");
 

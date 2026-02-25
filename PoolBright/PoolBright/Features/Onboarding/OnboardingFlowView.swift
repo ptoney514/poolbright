@@ -86,8 +86,9 @@ struct OnboardingFlowView: View {
                 appState.currentPool = pool
                 appState.hasCompletedOnboarding = true
 
-                // Best-effort backend sync for authenticated users
-                if AuthManager.shared.isAuthenticated {
+                // Best-effort backend sync for Pro accounts only.
+                if AuthManager.shared.isAuthenticated,
+                   EntitlementManager.shared.hasAccess(to: .cloudSync) {
                     let poolId = pool.id
                     let request = CreatePoolRequest(
                         name: pool.name,

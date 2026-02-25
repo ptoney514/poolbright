@@ -8,6 +8,17 @@ struct HistoryView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedMetric: ChartMetric = .fc
 
+    private var missionEvents: [TreatmentMissionEvent] {
+        let poolId = vm.poolId
+        let descriptor = FetchDescriptor<TreatmentMissionEvent>(
+            predicate: #Predicate { event in
+                event.poolId == poolId
+            },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return (try? modelContext.fetch(descriptor)) ?? []
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // Filter chips
@@ -23,6 +34,10 @@ struct HistoryView: View {
 
                         // Metric picker
                         metricPicker
+
+                        if !missionEvents.isEmpty {
+                            missionTimelineSection
+                        }
 
                         // Card-based reading rows
                         readingsCards
@@ -115,6 +130,32 @@ struct HistoryView: View {
         }
     }
 
+    // MARK: - Mission Timeline
+
+    private var missionTimelineSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label("Treatment Timeline", systemImage: "scope")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                Spacer()
+
+                Text("Last \(min(missionEvents.count, 6)) events")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+            }
+
+            VStack(spacing: Theme.Spacing.xs) {
+                ForEach(missionEvents.prefix(6), id: \.id) { event in
+                    MissionTimelineEventRow(event: event, colorScheme: colorScheme)
+                }
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .adaptiveCardStyle(colorScheme)
+    }
+
     // MARK: - Empty State
 
     private var emptyState: some View {
@@ -132,6 +173,61 @@ struct HistoryView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct MissionTimelineEventRow: View {
+    let event: TreatmentMissionEvent
+    let colorScheme: ColorScheme
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+            Image(systemName: icon(for: event.kind))
+                .font(.subheadline)
+                .foregroundStyle(tint(for: event.kind))
+                .frame(width: 18)
+
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                Text(event.title)
+                    .font(Theme.Typography.footnote)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                Text(event.detail)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                    .lineLimit(2)
+            }
+
+            Spacer()
+
+            Text(event.createdAt.timeAgoShort)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+        }
+        .padding(.vertical, Theme.Spacing.xxs)
+    }
+
+    private func icon(for kind: MissionEventKind) -> String {
+        switch kind {
+        case .missionStarted: "flag.fill"
+        case .testLogged: "testtube.2"
+        case .chemicalAdded: "drop.fill"
+        case .note: "note.text"
+        case .phaseAdvanced: "arrow.triangle.2.circlepath"
+        case .missionCompleted: "checkmark.seal.fill"
+        }
+    }
+
+    private func tint(for kind: MissionEventKind) -> Color {
+        switch kind {
+        case .missionStarted: Theme.Colors.poolTeal
+        case .testLogged: Theme.Colors.azure
+        case .chemicalAdded: Theme.Colors.warning
+        case .note: Theme.Colors.textSecondary
+        case .phaseAdvanced: Theme.Colors.accent
+        case .missionCompleted: Theme.Colors.success
+        }
     }
 }
 
