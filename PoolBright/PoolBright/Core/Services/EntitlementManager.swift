@@ -41,6 +41,8 @@ final class EntitlementManager {
     var manualCompAccess = false
     var manualCompReason: String?
     var manualCompExpiresAt: Date?
+    var appStoreServerAccess = false
+    var appStoreServerExpiresAt: Date?
     var isLoadingProducts = false
     var isRefreshingEntitlements = false
     var lastErrorMessage: String?
@@ -50,7 +52,7 @@ final class EntitlementManager {
     }
 
     var accessTier: AccessTier {
-        if hasStoreKitAccess {
+        if hasStoreKitAccess || appStoreServerAccess {
             return .pro
         }
         if manualCompAccess {
@@ -85,6 +87,16 @@ final class EntitlementManager {
         case .aiRecommendations, .advancedInsights, .missionCoach, .weatherAutomation, .cloudSync:
             return hasProAccess
         }
+    }
+
+    func resetCachedAccess() {
+        activeProductIDs = []
+        manualCompAccess = false
+        manualCompReason = nil
+        manualCompExpiresAt = nil
+        appStoreServerAccess = false
+        appStoreServerExpiresAt = nil
+        lastManualCompSyncAt = nil
     }
 
     func loadProducts() async {
@@ -172,9 +184,13 @@ final class EntitlementManager {
         var resolvedManualComp = AuthManager.shared.hasManualCompAccess
         var resolvedReason = AuthManager.shared.manualCompReason
         var resolvedExpiresAt = AuthManager.shared.manualCompExpiresAt
+        var resolvedAppStoreServerAccess = appStoreServerAccess
+        var resolvedAppStoreServerExpiresAt = appStoreServerExpiresAt
 
         if !AuthManager.shared.isAuthenticated {
             lastManualCompSyncAt = nil
+            resolvedAppStoreServerAccess = false
+            resolvedAppStoreServerExpiresAt = nil
         }
 
         let shouldSyncFromBackend: Bool
@@ -189,10 +205,21 @@ final class EntitlementManager {
                 if let persistedToken = KeychainTokenStore.readToken() {
                     await APIClient.shared.setAuthToken(persistedToken)
                 }
-                let response = try await APIClient.shared.fetchEntitlements()
+                if let refreshToken = KeychainTokenStore.readRefreshToken() {
+                    await APIClient.shared.setRefreshToken(refreshToken)
+                }
+
+                let response: APIEntitlementsResponse
+                if let receiptData = currentAppStoreReceiptData() {
+                    response = try await APIClient.shared.syncAppStoreReceipt(receiptData: receiptData)
+                } else {
+                    response = try await APIClient.shared.fetchEntitlements()
+                }
                 resolvedManualComp = response.manualComp
                 resolvedReason = response.manualCompReason
                 resolvedExpiresAt = response.manualCompExpiresAt
+                resolvedAppStoreServerAccess = response.appStoreActive
+                resolvedAppStoreServerExpiresAt = response.appStoreExpiresAt
                 AuthManager.shared.setManualCompEntitlement(
                     isEnabled: resolvedManualComp,
                     reason: resolvedReason,
@@ -215,5 +242,17 @@ final class EntitlementManager {
         manualCompAccess = resolvedManualComp
         manualCompReason = resolvedReason
         manualCompExpiresAt = resolvedExpiresAt
+        appStoreServerAccess = resolvedAppStoreServerAccess
+        appStoreServerExpiresAt = resolvedAppStoreServerExpiresAt
+    }
+
+    private func currentAppStoreReceiptData() -> String? {
+        guard let receiptURL = Bundle.main.appStoreReceiptURL else {
+            return nil
+        }
+        guard let receiptData = try? Data(contentsOf: receiptURL), !receiptData.isEmpty else {
+            return nil
+        }
+        return receiptData.base64EncodedString()
     }
 }

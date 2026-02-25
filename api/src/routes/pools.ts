@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { createDb } from "../db";
 import { pools } from "../db/schema";
+import { requireProEntitlement } from "../middleware/entitlements";
 
 type Env = {
   Bindings: {
@@ -10,6 +11,8 @@ type Env = {
   };
   Variables: {
     userId: string;
+    tokenJti: string;
+    tokenExpiresAt: number;
   };
 };
 
@@ -58,7 +61,7 @@ poolRoutes.get("/", async (c) => {
 });
 
 // POST /pools — create a new pool
-poolRoutes.post("/", async (c) => {
+poolRoutes.post("/", requireProEntitlement, async (c) => {
   const userId = c.get("userId");
   let body: Record<string, unknown>;
   try {

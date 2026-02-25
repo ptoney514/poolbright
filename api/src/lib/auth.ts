@@ -3,6 +3,7 @@ const PASSWORD_ITERATIONS = 180_000;
 const PASSWORD_SALT_BYTES = 16;
 const PASSWORD_HASH_BYTES = 32;
 const RESET_TOKEN_BYTES = 32;
+const SESSION_TOKEN_BYTES = 48;
 
 function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -106,6 +107,11 @@ export async function verifyPassword(
 
 export function generateResetToken(): string {
   const tokenBytes = crypto.getRandomValues(new Uint8Array(RESET_TOKEN_BYTES));
+  return bytesToHex(tokenBytes);
+}
+
+export function generateSessionToken(): string {
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(SESSION_TOKEN_BYTES));
   return bytesToHex(tokenBytes);
 }
 

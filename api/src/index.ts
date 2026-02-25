@@ -12,16 +12,65 @@ type Env = {
     RESEND_API_KEY: string;
     RESEND_FROM_EMAIL: string;
     RESET_PASSWORD_URL_BASE: string;
+    APPLE_SHARED_SECRET?: string;
+    APPLE_BUNDLE_ID?: string;
+    APP_ENV?: string;
+    CORS_ALLOWED_ORIGINS?: string;
   };
   Variables: {
     userId: string;
+    tokenJti: string;
+    tokenExpiresAt: number;
   };
 };
 
 const app = new Hono<Env>();
 
-// CORS for all origins (development)
-app.use("*", cors());
+function isProduction(bindings: Env["Bindings"]): boolean {
+  return bindings.APP_ENV?.toLowerCase() === "production";
+}
+
+function parseAllowedOrigins(value?: string): Set<string> {
+  if (!value) {
+    return new Set();
+  }
+
+  const origins = value
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+
+  return new Set(origins);
+}
+
+function resolveCorsOrigin(origin: string, bindings: Env["Bindings"]): string | null {
+  if (!origin) {
+    return null;
+  }
+
+  const allowedOrigins = parseAllowedOrigins(bindings.CORS_ALLOWED_ORIGINS);
+  if (allowedOrigins.has(origin)) {
+    return origin;
+  }
+
+  if (!isProduction(bindings)) {
+    const devOriginPrefixes = ["http://localhost:", "http://127.0.0.1:", "http://[::1]:"];
+    if (devOriginPrefixes.some((prefix) => origin.startsWith(prefix))) {
+      return origin;
+    }
+  }
+
+  return null;
+}
+
+app.use(
+  "*",
+  cors({
+    origin: (origin, c) => resolveCorsOrigin(origin, c.env),
+    allowMethods: ["GET", "HEAD", "PUT", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
 // Health check
 app.get("/", (c) => {
@@ -40,10 +89,10 @@ app.route("/", readingRoutes);
 // Global error handler
 app.onError((err, c) => {
   console.error("Unhandled error:", err);
-  return c.json(
-    { error: "Internal server error", details: err.message },
-    500
-  );
+  if (isProduction(c.env)) {
+    return c.json({ error: "Internal server error" }, 500);
+  }
+  return c.json({ error: "Internal server error", details: err.message }, 500);
 });
 
 // 404 handler
