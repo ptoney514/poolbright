@@ -38,6 +38,15 @@ It enforces:
 3. Release build preflight (`xcodebuild` Release, no code signing)
 4. End-to-end simulator smoke automation
 
+## Manual Release Checklist (Required)
+
+Before App Store submission, complete:
+
+1. `docs/release/observability-production-rollout.md`
+2. `docs/release/app-store-connect-privacy-questionnaire-checklist.md`
+
+These steps cover production secret configuration and App Store Connect privacy questionnaire parity, which are not enforceable by CI alone.
+
 ## Supporting Scripts
 
 - `scripts/e2e_simulator_smoke.sh`

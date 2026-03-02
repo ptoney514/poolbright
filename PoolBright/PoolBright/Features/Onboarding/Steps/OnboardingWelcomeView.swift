@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OnboardingWelcomeView: View {
     @Bindable var viewModel: OnboardingViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
 
     var body: some View {
@@ -21,8 +22,12 @@ struct OnboardingWelcomeView: View {
             .padding(.bottom, Theme.Spacing.xxl)
         }
         .onAppear {
-            withAnimation(Theme.Animations.smooth) {
+            if reduceMotion {
                 appeared = true
+            } else {
+                withAnimation(Theme.Animations.smooth) {
+                    appeared = true
+                }
             }
         }
     }
@@ -38,7 +43,7 @@ struct OnboardingWelcomeView: View {
                         .foregroundStyle(.white.opacity(0.85))
 
                     Text("AI Pool Care,\nWithout Guesswork")
-                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .font(Theme.Typography.largeTitle)
                         .foregroundStyle(.white)
 
                     Text("Track chemistry, anticipate weather impact, and run guided SLAM recovery in one flow.")
@@ -51,7 +56,7 @@ struct OnboardingWelcomeView: View {
                 Image(systemName: "sparkles.rectangle.stack.fill")
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.95))
-                    .symbolEffect(.pulse, options: .repeating, value: appeared)
+                    .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion && appeared)
             }
 
             HStack(spacing: Theme.Spacing.xs) {
@@ -74,6 +79,9 @@ struct OnboardingWelcomeView: View {
                 .stroke(Theme.Colors.glassStroke.opacity(0.85), lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.28), radius: 14, x: 0, y: 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("PoolBright introduction")
+        .accessibilityValue("AI pool care without guesswork. Covers chemicals, weather, and SLAM missions.")
     }
 
     private func heroPill(_ title: String) -> some View {
@@ -115,6 +123,8 @@ struct OnboardingWelcomeView: View {
         }
         .padding(Theme.Spacing.md)
         .adaptiveCardStyle(.light)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Getting started steps")
     }
 
     private var noAccountCallout: some View {
@@ -139,6 +149,9 @@ struct OnboardingWelcomeView: View {
         }
         .padding(Theme.Spacing.md)
         .background(Theme.Colors.poolTeal.opacity(0.1), in: RoundedRectangle(cornerRadius: Theme.Radii.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Guest mode available")
+        .accessibilityValue("You can start now and create an account later for sync and pro features.")
     }
 
     private func actionRow(icon: String, title: String, subtitle: String) -> some View {

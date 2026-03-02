@@ -16,12 +16,15 @@ Baseline accessibility support across core flows:
 - VoiceOver:
   - Added labels/values/hints for key controls and cards.
   - Combined grouped UI into coherent announcements where appropriate.
+  - Added explicit onboarding form field labels/hints and option-card selected-state announcements.
 - Dynamic Type:
   - Theme typography moved to text-style based fonts (`Font.TextStyle`) for scaling.
   - Replaced key fixed-size headlines in core screens.
+  - Updated onboarding hero headline to text-style typography for better accessibility size scaling.
 - Reduce Motion:
   - Motion-sensitive transitions/animations now respect `accessibilityReduceMotion`.
   - Repeating symbol effects are disabled when reduce-motion is enabled.
+  - Shared staggered reveal/progress indicator animations now disable animation when reduce-motion is enabled.
 
 ## Manual Audit Checklist
 

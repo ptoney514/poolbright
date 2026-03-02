@@ -37,6 +37,8 @@ struct OnboardingLocationView: View {
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
                         .themed(shadow: Theme.Shadows.sm)
                         .focused($zipFocused)
+                        .accessibilityLabel("Zip code")
+                        .accessibilityHint("Optional. Enter a five-digit zip code for weather-aware guidance.")
 
                     if let error = viewModel.locationError {
                         Text(error)
@@ -70,6 +72,8 @@ struct OnboardingLocationView: View {
                             .background(Theme.Colors.card)
                             .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
                             .themed(shadow: Theme.Shadows.sm)
+                            .accessibilityLabel("City")
+                            .accessibilityHint("Optional. Enter your city.")
                     }
 
                     VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -85,6 +89,8 @@ struct OnboardingLocationView: View {
                             .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
                             .themed(shadow: Theme.Shadows.sm)
                             .frame(width: 80)
+                            .accessibilityLabel("State")
+                            .accessibilityHint("Optional. Enter two-letter state abbreviation.")
                     }
                 }
             }

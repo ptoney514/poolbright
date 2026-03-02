@@ -35,7 +35,9 @@ Scope: PoolBright iOS app, widget extension, and public legal pages.
 Before App Store submission:
 
 1. Confirm App Store Connect privacy questionnaire mirrors `docs/release/app-store-privacy-disclosure-map.md`.
-2. Verify both manifests are bundled:
+2. Complete and archive `docs/release/app-store-connect-privacy-questionnaire-checklist.md` with screenshot evidence.
+3. Complete `docs/release/observability-production-rollout.md` smoke checklist after production secret rollout.
+4. Verify both manifests are bundled:
    - `PoolBright/PoolBright/PrivacyInfo.xcprivacy`
    - `PoolBright/PoolBrightWidget/PrivacyInfo.xcprivacy`
-3. Re-run simulator Release build and smoke test to validate no permission prompt regressions in onboarding/auth/weather automation flows.
+5. Re-run simulator Release build and smoke test to validate no permission prompt regressions in onboarding/auth/weather automation flows.

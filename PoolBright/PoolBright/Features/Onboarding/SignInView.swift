@@ -72,6 +72,8 @@ struct SignInView: View {
                     .frame(height: 50)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
                     .padding(.horizontal, Theme.Spacing.xl)
+                    .accessibilityLabel("Sign in with Apple")
+                    .accessibilityHint("Uses your Apple account to sign in.")
 
                     // Sign in with Email
                     Button {
@@ -99,6 +101,7 @@ struct SignInView: View {
                         .background(Theme.Colors.poolTeal, in: RoundedRectangle(cornerRadius: Theme.Radii.md))
                     }
                     .padding(.horizontal, Theme.Spacing.xl)
+                    .accessibilityHint("Shows email and password sign in fields.")
 
                     if isShowingEmailForm {
                         emailFormSection
@@ -114,6 +117,7 @@ struct SignInView: View {
                                 .foregroundStyle(Theme.Colors.textSecondary)
                         }
                         .padding(.bottom, Theme.Spacing.xxl)
+                        .accessibilityHint("Continues without creating an account.")
                     }
                 }
                 .padding(.horizontal, Theme.Spacing.xl)
@@ -142,6 +146,8 @@ struct SignInView: View {
                     .padding(Theme.Spacing.md)
                     .background(Color(uiColor: .secondarySystemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                    .accessibilityLabel("Display name")
+                    .accessibilityHint("Optional name shown on your account.")
             }
 
             TextField("Email", text: $email)
@@ -152,12 +158,16 @@ struct SignInView: View {
                 .padding(Theme.Spacing.md)
                 .background(Color(uiColor: .secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                .accessibilityLabel("Email")
+                .accessibilityHint("Enter your email address.")
 
             SecureField("Password", text: $password)
                 .textContentType(isSignUpMode ? .newPassword : .password)
                 .padding(Theme.Spacing.md)
                 .background(Color(uiColor: .secondarySystemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md))
+                .accessibilityLabel("Password")
+                .accessibilityHint(isSignUpMode ? "Create a password with at least eight characters." : "Enter your account password.")
 
             Button {
                 isSignUpMode ? handleEmailSignUp() : handleEmailLogin()
@@ -173,6 +183,7 @@ struct SignInView: View {
                     )
             }
             .disabled(isLoading)
+            .accessibilityHint(isSignUpMode ? "Creates a new account with your email and password." : "Signs in with your email and password.")
 
             Button {
                 if reduceMotion {
@@ -189,6 +200,7 @@ struct SignInView: View {
                     .font(Theme.Typography.footnote)
                     .foregroundStyle(Theme.Colors.poolTeal)
             }
+            .accessibilityHint(isSignUpMode ? "Switches to sign-in mode." : "Switches to account creation mode.")
         }
         .padding(.horizontal, Theme.Spacing.xl)
     }
