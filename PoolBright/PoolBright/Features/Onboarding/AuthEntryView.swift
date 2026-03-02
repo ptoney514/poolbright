@@ -128,6 +128,7 @@ struct AuthEntryView: View {
                     )
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Continues without creating an account.")
 
             Button {
                 HapticManager.impact(.light)
@@ -142,6 +143,7 @@ struct AuthEntryView: View {
                     .background(Theme.Colors.ctaGradient, in: RoundedRectangle(cornerRadius: Theme.Radii.lg, style: .continuous))
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Opens sign in and account creation options.")
         }
     }
 

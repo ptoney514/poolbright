@@ -237,9 +237,19 @@ extension View {
 
     /// Staggered appear animation for list items.
     func staggeredAppear(index: Int, appeared: Bool) -> some View {
-        self
+        modifier(StaggeredAppearModifier(index: index, appeared: appeared))
+    }
+}
+
+private struct StaggeredAppearModifier: ViewModifier {
+    let index: Int
+    let appeared: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
             .opacity(appeared ? 1 : 0)
-            .offset(y: appeared ? 0 : 20)
-            .animation(Theme.Animations.stagger(index: index), value: appeared)
+            .offset(y: appeared ? 0 : (reduceMotion ? 0 : 20))
+            .animation(reduceMotion ? nil : Theme.Animations.stagger(index: index), value: appeared)
     }
 }

@@ -45,6 +45,11 @@ struct OptionCardView: View {
             .themed(shadow: Theme.Shadows.sm)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityHint(subtitle ?? "Double tap to select.")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

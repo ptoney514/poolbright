@@ -33,10 +33,13 @@ struct OnboardingVolumeView: View {
                         .font(Theme.Typography.title3)
                         .keyboardType(.numberPad)
                         .focused($isFocused)
+                        .accessibilityLabel(isSpa ? "Spa volume" : "Pool volume")
+                        .accessibilityHint("Enter estimated water volume in gallons.")
 
                     Text("gallons")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .accessibilityHidden(true)
                 }
                 .padding(Theme.Spacing.md)
                 .background(Theme.Colors.card)

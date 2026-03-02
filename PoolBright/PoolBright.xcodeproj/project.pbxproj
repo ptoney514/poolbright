@@ -419,6 +419,11 @@
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_OBS_ENABLED = "$(OBS_ENABLED)";
+				INFOPLIST_KEY_OBS_ENVIRONMENT = "$(OBS_ENVIRONMENT)";
+				INFOPLIST_KEY_OBS_POSTHOG_API_KEY = "$(OBS_POSTHOG_API_KEY)";
+				INFOPLIST_KEY_OBS_POSTHOG_HOST = "$(OBS_POSTHOG_HOST)";
+				INFOPLIST_KEY_OBS_SENTRY_DSN = "$(OBS_SENTRY_DSN)";
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -428,6 +433,11 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.poolbright.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				OBS_ENABLED = YES;
+				OBS_ENVIRONMENT = debug;
+				OBS_POSTHOG_API_KEY = "";
+				OBS_POSTHOG_HOST = "https://us.i.posthog.com";
+				OBS_SENTRY_DSN = "";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -458,6 +468,11 @@
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
+				INFOPLIST_KEY_OBS_ENABLED = "$(OBS_ENABLED)";
+				INFOPLIST_KEY_OBS_ENVIRONMENT = "$(OBS_ENVIRONMENT)";
+				INFOPLIST_KEY_OBS_POSTHOG_API_KEY = "$(OBS_POSTHOG_API_KEY)";
+				INFOPLIST_KEY_OBS_POSTHOG_HOST = "$(OBS_POSTHOG_HOST)";
+				INFOPLIST_KEY_OBS_SENTRY_DSN = "$(OBS_SENTRY_DSN)";
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -467,6 +482,11 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.poolbright.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				OBS_ENABLED = YES;
+				OBS_ENVIRONMENT = production;
+				OBS_POSTHOG_API_KEY = "";
+				OBS_POSTHOG_HOST = "https://us.i.posthog.com";
+				OBS_SENTRY_DSN = "";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

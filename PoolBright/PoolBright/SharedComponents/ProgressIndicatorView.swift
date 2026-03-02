@@ -3,6 +3,7 @@ import SwiftUI
 struct ProgressIndicatorView: View {
     let current: Int
     let total: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Theme.Spacing.xs) {
@@ -10,10 +11,13 @@ struct ProgressIndicatorView: View {
                 Capsule()
                     .fill(step <= current ? Theme.Colors.poolTeal : Theme.Colors.poolTeal.opacity(0.2))
                     .frame(height: 4)
-                    .animation(.easeInOut(duration: 0.3), value: current)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: current)
             }
         }
         .padding(.horizontal, Theme.Spacing.md)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Progress")
+        .accessibilityValue("Step \(min(current + 1, total)) of \(total)")
     }
 }
 

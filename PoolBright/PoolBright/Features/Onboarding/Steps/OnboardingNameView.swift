@@ -32,6 +32,8 @@ struct OnboardingNameView: View {
                     .themed(shadow: Theme.Shadows.sm)
                     .focused($isFocused)
                     .submitLabel(.done)
+                    .accessibilityLabel("Pool name")
+                    .accessibilityHint("Enter a name you will recognize later.")
 
                 if let error = viewModel.nameError {
                     Text(error)

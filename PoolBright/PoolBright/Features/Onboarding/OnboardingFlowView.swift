@@ -57,6 +57,8 @@ struct OnboardingFlowView: View {
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     }
+                    .accessibilityLabel("Back")
+                    .accessibilityHint("Returns to the previous onboarding step.")
                 }
 
                 Spacer()
@@ -78,6 +80,8 @@ struct OnboardingFlowView: View {
                             )
                         }
                     }
+                    .accessibilityLabel("Next")
+                    .accessibilityHint("Moves to the next onboarding step.")
                 } else {
                     GradientButtonView(title: isFinishing ? "Setting Up..." : "Get Started", fullWidth: false) {
                         if viewModel.canAdvance(from: currentStep) {
@@ -85,6 +89,8 @@ struct OnboardingFlowView: View {
                         }
                     }
                     .disabled(isFinishing)
+                    .accessibilityLabel(isFinishing ? "Setting up account" : "Get started")
+                    .accessibilityHint("Completes onboarding and creates your pool profile.")
                 }
             }
             .padding(.horizontal, Theme.Spacing.xl)
