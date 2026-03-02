@@ -17,8 +17,17 @@
 - [ ] Apple Sign In / email auth
 - [ ] Real API calls from iOS
 - [ ] Offline sync with MutationRecord queue
-- [ ] PostHog analytics events
-- [ ] Sentry error monitoring
+- [x] PostHog analytics events
+- [x] Sentry error monitoring
+
+## Backend Local Setup (API)
+```bash
+cd api
+cp .dev.vars.example .dev.vars
+# Fill DATABASE_URL + JWT_SECRET (and other values as needed)
+npm install
+npm run dev
+```
 
 ## Phase 3: AI Layer
 - [ ] Server-side rules engine

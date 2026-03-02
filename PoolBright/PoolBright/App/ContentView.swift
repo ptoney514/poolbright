@@ -2,7 +2,10 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isShowingSplash = true
+    @State private var networkMonitor = NetworkMonitor.shared
 
     var body: some View {
         ZStack {
@@ -35,9 +38,38 @@ struct ContentView: View {
             }
         }
         .onChange(of: AuthManager.shared.isAuthenticated) { _, isAuth in
+            ObservabilityService.shared.setUserContext(
+                userId: AuthManager.shared.currentUserId,
+                isGuest: AuthManager.shared.isGuestMode
+            )
             if !isAuth {
                 appState.currentPool = nil
                 appState.hasAuthenticated = false
+            }
+        }
+        .onChange(of: networkMonitor.isConnected) { _, isConnected in
+            guard isConnected else { return }
+            Task {
+                await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task {
+                await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
+            }
+        }
+        .onAppear {
+            ObservabilityService.shared.setUserContext(
+                userId: AuthManager.shared.currentUserId,
+                isGuest: AuthManager.shared.isGuestMode
+            )
+            Task {
+                await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
+                await CloudHydrationService.shared.hydrateIfNeeded(
+                    modelContext: modelContext,
+                    userId: AuthManager.shared.currentUserId
+                )
             }
         }
     }

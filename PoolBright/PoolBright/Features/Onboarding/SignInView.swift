@@ -6,6 +6,7 @@ struct SignInView: View {
     let allowsGuestContinue: Bool
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var email = ""
@@ -74,9 +75,17 @@ struct SignInView: View {
 
                     // Sign in with Email
                     Button {
-                        withAnimation(Theme.Animations.snappy) {
+                        if reduceMotion {
                             isShowingEmailForm.toggle()
                             errorMessage = nil
+                        } else {
+                            withAnimation(Theme.Animations.snappy) {
+                                isShowingEmailForm.toggle()
+                                errorMessage = nil
+                            }
+                        }
+                        if isShowingEmailForm {
+                            ObservabilityService.shared.track("auth_email_form_opened")
                         }
                     } label: {
                         HStack(spacing: Theme.Spacing.xs) {
@@ -166,9 +175,14 @@ struct SignInView: View {
             .disabled(isLoading)
 
             Button {
-                withAnimation(Theme.Animations.snappy) {
+                if reduceMotion {
                     isSignUpMode.toggle()
                     errorMessage = nil
+                } else {
+                    withAnimation(Theme.Animations.snappy) {
+                        isSignUpMode.toggle()
+                        errorMessage = nil
+                    }
                 }
             } label: {
                 Text(isSignUpMode ? "Already have an account? Sign In" : "Don't have an account? Sign Up")
@@ -198,6 +212,10 @@ struct SignInView: View {
                     from: previousUserId,
                     to: AuthManager.shared.currentUserId,
                     modelContext: modelContext
+                )
+                await CloudHydrationService.shared.hydrateIfNeeded(
+                    modelContext: modelContext,
+                    userId: AuthManager.shared.currentUserId
                 )
                 HapticManager.notification(.success)
                 appState.hasAuthenticated = true
@@ -238,6 +256,10 @@ struct SignInView: View {
                     to: AuthManager.shared.currentUserId,
                     modelContext: modelContext
                 )
+                await CloudHydrationService.shared.hydrateIfNeeded(
+                    modelContext: modelContext,
+                    userId: AuthManager.shared.currentUserId
+                )
                 HapticManager.notification(.success)
                 appState.hasAuthenticated = true
             } catch {
@@ -252,12 +274,21 @@ struct SignInView: View {
         switch result {
         case .success(let authorization):
             guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential else {
+                ObservabilityService.shared.capture(
+                    message: "Apple sign-in did not return expected credential type.",
+                    level: .warning,
+                    context: ["scope": "apple_signin_credential"]
+                )
                 return
             }
 
             guard let tokenData = credential.identityToken,
                   let identityToken = String(data: tokenData, encoding: .utf8) else {
                 errorMessage = "Could not retrieve identity token. Please try again."
+                ObservabilityService.shared.track(
+                    AnalyticsEvent.authFailed,
+                    properties: ["method": "apple", "mode": "signin"]
+                )
                 return
             }
 
@@ -286,11 +317,19 @@ struct SignInView: View {
                         to: AuthManager.shared.currentUserId,
                         modelContext: modelContext
                     )
+                    await CloudHydrationService.shared.hydrateIfNeeded(
+                        modelContext: modelContext,
+                        userId: AuthManager.shared.currentUserId
+                    )
                     HapticManager.notification(.success)
                     appState.hasAuthenticated = true
                 } catch {
                     HapticManager.notification(.error)
                     errorMessage = "Sign in failed. Please try again."
+                    ObservabilityService.shared.capture(
+                        error: error,
+                        context: ["scope": "apple_signin_task"]
+                    )
                 }
                 isLoading = false
             }
@@ -302,6 +341,14 @@ struct SignInView: View {
                 return
             }
             errorMessage = "Sign in failed. Please try again."
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authFailed,
+                properties: ["method": "apple", "mode": "signin"]
+            )
+            ObservabilityService.shared.capture(
+                error: error,
+                context: ["scope": "apple_signin_callback"]
+            )
         }
     }
 

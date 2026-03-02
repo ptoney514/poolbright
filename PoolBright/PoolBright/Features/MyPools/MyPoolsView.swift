@@ -8,6 +8,7 @@ struct MyPoolsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pools: [Pool] = []
     @State private var selectedFilter: WaterBodyFilter = .all
     @State private var appeared = false
@@ -92,8 +93,12 @@ struct MyPoolsView: View {
             Text(restorePurchasesMessage ?? "")
         }
         .onAppear {
-            withAnimation(Theme.Animations.smooth) {
+            if reduceMotion {
                 appeared = true
+            } else {
+                withAnimation(Theme.Animations.smooth) {
+                    appeared = true
+                }
             }
             refreshPools()
             Task {
@@ -127,7 +132,7 @@ struct MyPoolsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
                     Text("My Pools")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(Theme.Typography.largeTitle)
                         .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                     Text("Manage pools, spas, and shared chemistry routines")
@@ -155,6 +160,7 @@ struct MyPoolsView: View {
                         .background(Theme.Colors.ctaGradient, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityHint("Opens sign in and account creation.")
                 }
 
                 if AuthManager.shared.isAuthenticated {
@@ -200,6 +206,8 @@ struct MyPoolsView: View {
                             .background(Theme.Colors.adaptiveCard(colorScheme), in: Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Account settings")
+                    .accessibilityHint("Opens subscription and account options.")
                 }
 
                 Button {
@@ -213,6 +221,8 @@ struct MyPoolsView: View {
                         .shadow(color: Theme.Colors.midnight.opacity(0.2), radius: 8, x: 0, y: 4)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Add water body")
+                .accessibilityHint("Creates a new pool or spa profile.")
             }
 
             HStack(spacing: Theme.Spacing.xs) {
@@ -269,8 +279,12 @@ struct MyPoolsView: View {
         HStack(spacing: Theme.Spacing.xs) {
             ForEach(WaterBodyFilter.allCases) { filter in
                 Button {
-                    withAnimation(Theme.Animations.snappy) {
+                    if reduceMotion {
                         selectedFilter = filter
+                    } else {
+                        withAnimation(Theme.Animations.snappy) {
+                            selectedFilter = filter
+                        }
                     }
                 } label: {
                     Text(filter.label)
@@ -292,6 +306,8 @@ struct MyPoolsView: View {
                         }
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(filter.label)
+                .accessibilityValue(selectedFilter == filter ? "Selected" : "Not selected")
             }
         }
     }
@@ -350,8 +366,12 @@ struct MyPoolsView: View {
 
             HStack(spacing: Theme.Spacing.sm) {
                 Button {
-                    withAnimation(Theme.Animations.snappy) {
+                    if reduceMotion {
                         appState.currentPool = pool
+                    } else {
+                        withAnimation(Theme.Animations.snappy) {
+                            appState.currentPool = pool
+                        }
                     }
                 } label: {
                     Text(isActive ? "Active System" : "Set Active")
@@ -371,6 +391,7 @@ struct MyPoolsView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isActive)
+                .accessibilityHint("Marks \(pool.name) as the active water body.")
 
                 Button {
                     sheetMode = .edit(pool)
@@ -391,6 +412,7 @@ struct MyPoolsView: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Opens editor for \(pool.name).")
 
                 Spacer(minLength: 0)
 
@@ -403,6 +425,9 @@ struct MyPoolsView: View {
         }
         .padding(Theme.Spacing.md)
         .adaptiveCardStyle(colorScheme)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(pool.name)
+        .accessibilityValue("\(kind.displayLabel(poolType: pool.poolType)). Status \(statusLabel(for: status)).")
     }
 
     private func bodyMetric(_ label: String, value: String) -> some View {
@@ -626,6 +651,7 @@ struct MyPoolsView: View {
                     .background(Theme.Colors.ctaGradient, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Creates your first water body profile.")
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Spacing.xxl)
@@ -1257,6 +1283,53 @@ private struct WaterBodyEditorSheet: View {
                 if appState.currentPool?.id == editingPool.id {
                     appState.currentPool = editingPool
                 }
+
+                if AuthManager.shared.isAuthenticated,
+                   EntitlementManager.shared.hasAccess(to: .cloudSync) {
+                    if let serverPoolId = editingPool.serverId, !serverPoolId.isEmpty {
+                        let updateRequest = UpdatePoolRequest(
+                            name: editingPool.name,
+                            volumeGallons: editingPool.volumeGallons,
+                            poolType: editingPool.poolType,
+                            surfaceType: editingPool.surfaceType,
+                            sanitizerType: editingPool.sanitizerType,
+                            locationZip: editingPool.locationZip,
+                            locationCity: editingPool.locationCity,
+                            locationState: editingPool.locationState,
+                            locationLat: editingPool.locationLat,
+                            locationLon: editingPool.locationLon
+                        )
+                        let payload = UpdatePoolSyncPayload(serverPoolId: serverPoolId, request: updateRequest)
+                        SyncManager.shared.queueMutation(
+                            entityType: "pool",
+                            entityId: editingPool.id,
+                            operation: "update",
+                            payload: payload,
+                            modelContext: modelContext
+                        )
+                    } else {
+                        let createRequest = CreatePoolRequest(
+                            name: editingPool.name,
+                            volumeGallons: editingPool.volumeGallons,
+                            poolType: editingPool.poolType,
+                            surfaceType: editingPool.surfaceType,
+                            sanitizerType: editingPool.sanitizerType,
+                            locationZip: editingPool.locationZip,
+                            locationCity: editingPool.locationCity,
+                            locationState: editingPool.locationState,
+                            locationLat: editingPool.locationLat,
+                            locationLon: editingPool.locationLon
+                        )
+                        let payload = CreatePoolSyncPayload(localPoolId: editingPool.id, request: createRequest)
+                        SyncManager.shared.queueMutation(
+                            entityType: "pool",
+                            entityId: editingPool.id,
+                            operation: "create",
+                            payload: payload,
+                            modelContext: modelContext
+                        )
+                    }
+                }
             } else {
                 let newPool = Pool(
                     userId: AuthManager.shared.currentUserId,
@@ -1279,10 +1352,9 @@ private struct WaterBodyEditorSheet: View {
                     validationMessage = "Location couldn't be verified yet. Saved without live weather coordinates."
                 }
 
-                // Best-effort backend sync for Pro accounts only.
+                // Queue backend sync for Pro accounts; sync manager flushes immediately when online.
                 if AuthManager.shared.isAuthenticated,
                    EntitlementManager.shared.hasAccess(to: .cloudSync) {
-                    let poolId = newPool.id
                     let request = CreatePoolRequest(
                         name: newPool.name,
                         volumeGallons: newPool.volumeGallons,
@@ -1295,28 +1367,33 @@ private struct WaterBodyEditorSheet: View {
                         locationLat: newPool.locationLat,
                         locationLon: newPool.locationLon
                     )
-                    Task.detached { [modelContext] in
-                        do {
-                            let apiPool = try await APIClient.shared.createPool(request)
-                            await MainActor.run {
-                                let descriptor = FetchDescriptor<Pool>(predicate: #Predicate { $0.id == poolId })
-                                if let localPool = try? modelContext.fetch(descriptor).first {
-                                    localPool.serverId = apiPool.id
-                                    try? modelContext.save()
-                                }
-                            }
-                        } catch {
-                            print("[PoolBright] Backend pool sync failed: \(error.localizedDescription)")
-                        }
-                    }
+                    let payload = CreatePoolSyncPayload(localPoolId: newPool.id, request: request)
+                    SyncManager.shared.queueMutation(
+                        entityType: "pool",
+                        entityId: newPool.id,
+                        operation: "create",
+                        payload: payload,
+                        modelContext: modelContext
+                    )
                 }
             }
 
             do {
                 try modelContext.save()
+                ObservabilityService.shared.track(
+                    editingPool == nil ? AnalyticsEvent.poolCreated : AnalyticsEvent.poolUpdated,
+                    properties: [
+                        "pool_type": selectedKind == .pool ? resolvedPoolType : "spa",
+                        "has_location": (hasLocationInput && geocoded != nil) ? "true" : "false"
+                    ]
+                )
                 onSaved?()
                 dismiss()
             } catch {
+                ObservabilityService.shared.capture(
+                    error: error,
+                    context: ["scope": "water_body_save"]
+                )
                 validationMessage = "Could not save right now. Please try again."
             }
 
@@ -1326,6 +1403,8 @@ private struct WaterBodyEditorSheet: View {
 
     private func deleteBody() {
         guard let editingPool else { return }
+        let localPoolId = editingPool.id
+        let serverPoolId = editingPool.serverId
 
         let userId = AuthManager.shared.currentUserId
         let descriptor = FetchDescriptor<Pool>(
@@ -1340,14 +1419,36 @@ private struct WaterBodyEditorSheet: View {
 
         do {
             try modelContext.save()
+
+            if AuthManager.shared.isAuthenticated,
+               EntitlementManager.shared.hasAccess(to: .cloudSync),
+               let serverPoolId, !serverPoolId.isEmpty {
+                let payload = DeletePoolSyncPayload(serverPoolId: serverPoolId)
+                SyncManager.shared.queueMutation(
+                    entityType: "pool",
+                    entityId: localPoolId,
+                    operation: "delete",
+                    payload: payload,
+                    modelContext: modelContext
+                )
+            }
+
             if appState.currentPool?.id == editingPool.id {
                 appState.currentPool = remainingPool
             }
             if remainingPool == nil {
                 appState.hasCompletedOnboarding = false
             }
+            ObservabilityService.shared.track(
+                AnalyticsEvent.poolDeleted,
+                properties: ["pool_id": localPoolId.uuidString]
+            )
             dismiss()
         } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                context: ["scope": "water_body_delete"]
+            )
             validationMessage = "Could not delete right now. Please try again."
         }
     }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AuthEntryView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
     @State private var showingAuthSheet = false
 
@@ -34,8 +35,13 @@ struct AuthEntryView: View {
             }
         }
         .onAppear {
-            withAnimation(Theme.Animations.smooth) {
+            ObservabilityService.shared.track("auth_entry_viewed")
+            if reduceMotion {
                 appeared = true
+            } else {
+                withAnimation(Theme.Animations.smooth) {
+                    appeared = true
+                }
             }
         }
     }
@@ -49,7 +55,7 @@ struct AuthEntryView: View {
                 .foregroundStyle(.white.opacity(0.82))
 
             Text("Start Fast.\nStay Precise.")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(Theme.Typography.largeTitle)
                 .foregroundStyle(.white)
 
             Text("Run test logging, get dosage actions, and keep your local history immediately.")
@@ -125,6 +131,7 @@ struct AuthEntryView: View {
 
             Button {
                 HapticManager.impact(.light)
+                ObservabilityService.shared.track("auth_sheet_opened", properties: ["source": "auth_entry"])
                 showingAuthSheet = true
             } label: {
                 Text("Sign In / Create Account")
@@ -144,4 +151,3 @@ struct AuthEntryView: View {
         appState.hasAuthenticated = true
     }
 }
-

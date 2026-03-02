@@ -6,6 +6,7 @@ struct InsightsView: View {
     @Bindable var appState: AppState
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedWindow: InsightsWindow = .thirtyDays
     @State private var selectedMetric: ChartMetric = .fc
     @State private var weatherService = WeatherService()
@@ -88,8 +89,12 @@ struct InsightsView: View {
         .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            withAnimation(Theme.Animations.smooth) {
+            if reduceMotion {
                 appeared = true
+            } else {
+                withAnimation(Theme.Animations.smooth) {
+                    appeared = true
+                }
             }
             refreshWeather(for: appState.currentPool)
             refreshMissionSnapshot()
@@ -99,7 +104,9 @@ struct InsightsView: View {
             refreshMissionSnapshot()
         }
         .onChange(of: selectedWindow) { _, _ in
-            withAnimation(Theme.Animations.snappy) {}
+            if !reduceMotion {
+                withAnimation(Theme.Animations.snappy) {}
+            }
         }
     }
 
@@ -108,7 +115,7 @@ struct InsightsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Insights")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .font(Theme.Typography.largeTitle)
                 .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
             Text("Trend intelligence for \(pool?.name ?? "your water")")
@@ -118,13 +125,19 @@ struct InsightsView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 ForEach(InsightsWindow.allCases) { window in
                     Button {
-                        withAnimation(Theme.Animations.snappy) {
+                        if reduceMotion {
                             selectedWindow = window
+                        } else {
+                            withAnimation(Theme.Animations.snappy) {
+                                selectedWindow = window
+                            }
                         }
                     } label: {
                         WindowChip(title: window.label, isSelected: selectedWindow == window)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(window.days)-day window")
+                    .accessibilityValue(selectedWindow == window ? "Selected" : "Not selected")
                 }
             }
         }
@@ -172,6 +185,9 @@ struct InsightsView: View {
                 .stroke(Theme.Colors.glassStroke.opacity(0.8), lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.35), radius: 18, x: 0, y: 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Water stability")
+        .accessibilityValue("\(stabilityScore) out of 100. \(consistencyLabel)")
     }
 
     private var stabilityRing: some View {
@@ -188,7 +204,7 @@ struct InsightsView: View {
                     style: StrokeStyle(lineWidth: 10, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .animation(Theme.Animations.smooth, value: progress)
+                .animation(reduceMotion ? nil : Theme.Animations.smooth, value: progress)
 
             VStack(spacing: 0) {
                 Text("\(stabilityScore)")
@@ -200,6 +216,9 @@ struct InsightsView: View {
             }
         }
         .frame(width: 106, height: 106)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Stability score")
+        .accessibilityValue("\(stabilityScore) out of 100")
     }
 
     // MARK: - Mission Focus
@@ -319,13 +338,19 @@ struct InsightsView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     ForEach(ChartMetric.allCases) { metric in
                         Button {
-                            withAnimation(Theme.Animations.snappy) {
+                            if reduceMotion {
                                 selectedMetric = metric
+                            } else {
+                                withAnimation(Theme.Animations.snappy) {
+                                    selectedMetric = metric
+                                }
                             }
                         } label: {
                             MetricChip(metric: metric, isSelected: selectedMetric == metric)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("\(metric.rawValue.uppercased()) metric")
+                        .accessibilityValue(selectedMetric == metric ? "Selected" : "Not selected")
                     }
                 }
             }
@@ -392,7 +417,7 @@ struct InsightsView: View {
 
                 Spacer()
 
-                Text(displayWeather?.isLive == true ? "Live" : "Preview")
+                Text(displayWeather?.isLive == true ? "Live" : "Unavailable")
                     .font(Theme.Typography.caption)
                     .fontWeight(.semibold)
                     .padding(.horizontal, Theme.Spacing.xs)
@@ -406,7 +431,11 @@ struct InsightsView: View {
                     Image(systemName: weatherSymbol(for: conditions.condition))
                         .font(.title2)
                         .foregroundStyle(Theme.Colors.poolTeal)
-                        .symbolEffect(.pulse, options: .repeating, value: conditions.condition.displayName)
+                        .symbolEffect(
+                            .pulse,
+                            options: .repeating,
+                            isActive: !reduceMotion
+                        )
 
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
                         Text("\(Int(conditions.tempF.rounded()))° • \(conditions.condition.displayName)")
@@ -442,7 +471,7 @@ struct InsightsView: View {
                     }
                 }
             } else {
-                Text("Add pool coordinates to activate live WeatherKit forecasts.")
+                Text(weatherUnavailableMessage)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
             }
@@ -493,7 +522,7 @@ struct InsightsView: View {
 
         if moves.isEmpty {
             moves.append("Everything is stable. Keep your normal testing cadence.")
-            moves.append("Add WeatherKit location data to unlock live adjustment recommendations.")
+            moves.append("Live weather data is unavailable; weather-specific adjustments will appear when connected.")
         }
 
         return moves
@@ -556,11 +585,18 @@ struct InsightsView: View {
             return (live, true)
         }
 
-        if pool != nil {
-            return (WeatherConditions(tempF: 81, humidity: 68, condition: .rain, uvIndex: 7), false)
-        }
-
         return nil
+    }
+
+    private var weatherUnavailableMessage: String {
+        let hasPool = pool != nil
+        let hasCoordinates = (pool?.locationLat != nil && pool?.locationLon != nil)
+        return WeatherAvailabilityCopy.unavailableMessage(
+            context: .insights,
+            hasPool: hasPool,
+            hasCoordinates: hasCoordinates,
+            lastError: weatherService.lastError
+        )
     }
 
     private func refreshWeather(for pool: Pool?) {
@@ -579,9 +615,7 @@ struct InsightsView: View {
 
             let hasLocationInput = !zip.isEmpty || !city.isEmpty || !state.isEmpty
             guard hasLocationInput else {
-                if let preview = displayWeather?.conditions {
-                    weatherAlerts = WeatherAdvisor.evaluate(preview)
-                }
+                weatherAlerts = []
                 return
             }
 
@@ -600,11 +634,11 @@ struct InsightsView: View {
 
                     if let current = weatherService.liveConditions(for: geocoded.latitude, longitude: geocoded.longitude) {
                         weatherAlerts = WeatherAdvisor.evaluate(current)
-                    } else if let preview = displayWeather?.conditions {
-                        weatherAlerts = WeatherAdvisor.evaluate(preview)
+                    } else {
+                        weatherAlerts = []
                     }
-                } else if let preview = displayWeather?.conditions {
-                    weatherAlerts = WeatherAdvisor.evaluate(preview)
+                } else {
+                    weatherAlerts = []
                 }
             }
             return
@@ -618,8 +652,8 @@ struct InsightsView: View {
 
             if let current = weatherService.liveConditions(for: latitude, longitude: longitude) {
                 weatherAlerts = WeatherAdvisor.evaluate(current)
-            } else if let preview = displayWeather?.conditions {
-                weatherAlerts = WeatherAdvisor.evaluate(preview)
+            } else {
+                weatherAlerts = []
             }
         }
     }

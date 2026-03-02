@@ -11,6 +11,7 @@ struct MainTabView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var keyboardHeight: CGFloat = 0
     @State private var showingQuickActions = false
     @State private var quickActionAlert: QuickActionAlert?
@@ -75,6 +76,7 @@ struct MainTabView: View {
                 ModernTabBar(
                     selectedTab: $appState.selectedTab,
                     colorScheme: colorScheme,
+                    reduceMotion: reduceMotion,
                     onQuickAction: {
                         showingQuickActions = true
                         HapticManager.impact(.light)
@@ -82,11 +84,15 @@ struct MainTabView: View {
                 )
                     .padding(.horizontal, 0)
                     .padding(.bottom, 0)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(
+                        reduceMotion
+                            ? .identity
+                            : .move(edge: .bottom).combined(with: .opacity)
+                    )
             }
         }
         .ignoresSafeArea(edges: .bottom)
-        .animation(.easeOut(duration: 0.22), value: hideTabBarForKeyboard)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: hideTabBarForKeyboard)
         .sheet(isPresented: $showingQuickActions) {
             QuickActionsSheet { action in
                 handleQuickAction(action, appState: appState)
@@ -150,8 +156,12 @@ struct MainTabView: View {
     private func handleQuickAction(_ action: QuickActionType, appState: AppState) {
         switch action {
         case .testWater:
-            withAnimation(Theme.Animations.snappy) {
+            if reduceMotion {
                 appState.selectedTab = .test
+            } else {
+                withAnimation(Theme.Animations.snappy) {
+                    appState.selectedTab = .test
+                }
             }
             HapticManager.impact(.medium)
         case .logChemical:
@@ -206,7 +216,7 @@ private struct InsightsLockedView: View {
             VStack(spacing: Theme.Spacing.lg) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     Text("Insights")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .font(Theme.Typography.largeTitle)
                         .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
                     Text("Advanced trend intelligence is available in PoolBright Pro.")
@@ -260,6 +270,7 @@ private struct InsightsLockedView: View {
 private struct ModernTabBar: View {
     @Binding var selectedTab: Tab
     let colorScheme: ColorScheme
+    let reduceMotion: Bool
     let onQuickAction: () -> Void
     @Namespace private var tabIndicator
     private let dockedTopRadius: CGFloat = 10
@@ -318,10 +329,14 @@ private struct ModernTabBar: View {
                 .shadow(color: Theme.Colors.midnight.opacity(0.2), radius: 8, x: 0, y: 3)
                 .offset(y: -2)
                 .scaleEffect(selectedTab == .test ? 1.03 : 1.0)
-                .animation(Theme.Animations.snappy, value: selectedTab == .test)
+                .animation(
+                    reduceMotion ? nil : Theme.Animations.snappy,
+                    value: selectedTab == .test
+                )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Quick Test")
+        .accessibilityHint("Opens quick actions for testing, chemical logs, and notes.")
     }
 
     @ViewBuilder
@@ -346,7 +361,7 @@ private struct ModernTabBar: View {
                     .frame(height: 20)
 
                 Text(tab.title)
-                    .font(.system(size: 11, weight: isActive ? .semibold : .medium, design: .rounded))
+                    .font(.system(.caption2, design: .rounded, weight: isActive ? .semibold : .medium))
                     .lineLimit(1)
                     .foregroundStyle(
                         isActive
@@ -369,6 +384,10 @@ private struct ModernTabBar: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityHint("Switches to the \(tab.title) tab.")
+        .accessibilityValue(isActive ? "Selected" : "Not selected")
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 

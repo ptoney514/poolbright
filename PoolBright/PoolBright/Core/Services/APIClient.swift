@@ -178,6 +178,14 @@ actor APIClient {
         try await post("/pools", body: pool, as: PoolResponse.self).pool
     }
 
+    func updatePool(poolId: String, pool: UpdatePoolRequest) async throws -> APIPool {
+        try await put("/pools/\(poolId)", body: pool, as: PoolResponse.self).pool
+    }
+
+    func deletePool(poolId: String) async throws {
+        try await delete("/pools/\(poolId)")
+    }
+
     // MARK: - Reading Endpoints
 
     func fetchReadings(poolId: String, page: Int = 1, limit: Int = 20) async throws -> PaginatedReadings {
@@ -233,10 +241,25 @@ actor APIClient {
         allowTokenRefresh: Bool = true
     ) async throws {
         let request = try makeRequest(path: path, method: "DELETE", includeAuthToken: includeAuthToken)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                context: failureContext(for: request, scope: "api_delete_network")
+            )
+            throw APIError.networkError(error.localizedDescription)
+        }
 
         guard let http = response as? HTTPURLResponse else {
-            throw APIError.networkError("Invalid response")
+            let invalidResponseError = APIError.networkError("Invalid response")
+            ObservabilityService.shared.capture(
+                message: "Invalid HTTP response object.",
+                context: failureContext(for: request, scope: "api_delete_invalid_response")
+            )
+            throw invalidResponseError
         }
 
         guard (200..<300).contains(http.statusCode) else {
@@ -256,7 +279,10 @@ actor APIClient {
             }
 
             let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
-            throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
+            let errorMessage = errorBody?.error ?? "Unknown error"
+            let serverError = APIError.serverError(http.statusCode, errorMessage)
+            captureServerFailureIfNeeded(serverError, request: request, statusCode: http.statusCode)
+            throw serverError
         }
     }
 
@@ -281,10 +307,25 @@ actor APIClient {
         as type: T.Type,
         allowTokenRefresh: Bool = true
     ) async throws -> T {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                context: failureContext(for: request, scope: "api_execute_network")
+            )
+            throw APIError.networkError(error.localizedDescription)
+        }
 
         guard let http = response as? HTTPURLResponse else {
-            throw APIError.networkError("Invalid response")
+            let invalidResponseError = APIError.networkError("Invalid response")
+            ObservabilityService.shared.capture(
+                message: "Invalid HTTP response object.",
+                context: failureContext(for: request, scope: "api_execute_invalid_response")
+            )
+            throw invalidResponseError
         }
 
         guard (200..<300).contains(http.statusCode) else {
@@ -308,12 +349,19 @@ actor APIClient {
             }
 
             let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
-            throw APIError.serverError(http.statusCode, errorBody?.error ?? "Unknown error")
+            let errorMessage = errorBody?.error ?? "Unknown error"
+            let serverError = APIError.serverError(http.statusCode, errorMessage)
+            captureServerFailureIfNeeded(serverError, request: request, statusCode: http.statusCode)
+            throw serverError
         }
 
         do {
             return try decoder.decode(type, from: data)
         } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                context: failureContext(for: request, scope: "api_decode_failure")
+            )
             throw APIError.decodingError(error.localizedDescription)
         }
     }
@@ -358,18 +406,42 @@ actor APIClient {
         request.httpBody = try encoder.encode(refreshRequest)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                level: .warning,
+                context: failureContext(for: request, scope: "api_refresh_network")
+            )
+            throw APIError.networkError(error.localizedDescription)
+        }
         guard let http = response as? HTTPURLResponse else {
+            ObservabilityService.shared.capture(
+                message: "Invalid HTTP response object during refresh session.",
+                level: .warning,
+                context: failureContext(for: request, scope: "api_refresh_invalid_response")
+            )
             throw APIError.networkError("Invalid response")
         }
         guard (200..<300).contains(http.statusCode) else {
             let errorBody = try? JSONDecoder().decode(ErrorResponse.self, from: data)
-            throw APIError.serverError(http.statusCode, errorBody?.error ?? "Session refresh failed")
+            let errorMessage = errorBody?.error ?? "Session refresh failed"
+            let serverError = APIError.serverError(http.statusCode, errorMessage)
+            captureServerFailureIfNeeded(serverError, request: request, statusCode: http.statusCode)
+            throw serverError
         }
 
         do {
             return try decoder.decode(AuthResponse.self, from: data)
         } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                level: .warning,
+                context: failureContext(for: request, scope: "api_refresh_decode_failure")
+            )
             throw APIError.decodingError(error.localizedDescription)
         }
     }
@@ -379,6 +451,37 @@ actor APIClient {
         refreshToken = response.refreshToken
         _ = KeychainTokenStore.saveToken(response.accessToken)
         _ = KeychainTokenStore.saveRefreshToken(response.refreshToken)
+    }
+
+    private func captureServerFailureIfNeeded(
+        _ error: APIError,
+        request: URLRequest,
+        statusCode: Int
+    ) {
+        guard statusCode >= 500 else { return }
+        ObservabilityService.shared.capture(
+            message: error.errorDescription ?? "API server failure",
+            context: failureContext(for: request, scope: "api_server_error", statusCode: statusCode)
+        )
+    }
+
+    private func failureContext(
+        for request: URLRequest,
+        scope: String,
+        statusCode: Int? = nil
+    ) -> [String: String] {
+        var context: [String: String] = [
+            "scope": scope,
+            "method": request.httpMethod ?? "UNKNOWN",
+            "path": request.url?.path ?? "unknown"
+        ]
+        if let host = request.url?.host {
+            context["host"] = host
+        }
+        if let statusCode {
+            context["status_code"] = String(statusCode)
+        }
+        return context
     }
 
     // MARK: - Error Types
@@ -453,7 +556,20 @@ struct APIReading: Codable {
     let updatedAt: Date?
 }
 
-struct CreatePoolRequest: Encodable {
+struct CreatePoolRequest: Codable {
+    let name: String
+    let volumeGallons: Int
+    let poolType: String
+    let surfaceType: String
+    let sanitizerType: String
+    let locationZip: String?
+    let locationCity: String?
+    let locationState: String?
+    let locationLat: Double?
+    let locationLon: Double?
+}
+
+struct UpdatePoolRequest: Codable {
     let name: String
     let volumeGallons: Int
     let poolType: String

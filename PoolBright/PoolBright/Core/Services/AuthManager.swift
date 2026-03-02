@@ -40,10 +40,12 @@ final class AuthManager {
 
     func signInAsGuest() {
         clearError()
+        ObservabilityService.shared.track(AnalyticsEvent.guestContinue)
         let accessToken = KeychainTokenStore.readToken()
         let refreshToken = KeychainTokenStore.readRefreshToken()
         persistSession(accessToken: nil, refreshToken: nil, user: nil)
         applyGuestState()
+        ObservabilityService.shared.setUserContext(userId: currentUserId, isGuest: isGuestMode)
         EntitlementManager.shared.resetCachedAccess()
 
         Task {
@@ -58,6 +60,10 @@ final class AuthManager {
         isLoading = true
         authError = nil
         defer { isLoading = false }
+        ObservabilityService.shared.track(
+            AnalyticsEvent.authAttempt,
+            properties: ["method": "email", "mode": "signup"]
+        )
 
         do {
             let response = try await apiClient.signUp(
@@ -66,7 +72,19 @@ final class AuthManager {
                 displayName: displayName
             )
             try await applyAuthenticatedState(response: response)
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authSuccess,
+                properties: ["method": "email", "mode": "signup"]
+            )
         } catch {
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authFailed,
+                properties: ["method": "email", "mode": "signup"]
+            )
+            ObservabilityService.shared.capture(
+                error: error,
+                context: ["scope": "auth_signup"]
+            )
             setError(error)
             throw error
         }
@@ -76,11 +94,27 @@ final class AuthManager {
         isLoading = true
         authError = nil
         defer { isLoading = false }
+        ObservabilityService.shared.track(
+            AnalyticsEvent.authAttempt,
+            properties: ["method": "email", "mode": "signin"]
+        )
 
         do {
             let response = try await apiClient.login(email: email, password: password)
             try await applyAuthenticatedState(response: response)
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authSuccess,
+                properties: ["method": "email", "mode": "signin"]
+            )
         } catch {
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authFailed,
+                properties: ["method": "email", "mode": "signin"]
+            )
+            ObservabilityService.shared.capture(
+                error: error,
+                context: ["scope": "auth_signin"]
+            )
             setError(error)
             throw error
         }
@@ -95,6 +129,10 @@ final class AuthManager {
         isLoading = true
         authError = nil
         defer { isLoading = false }
+        ObservabilityService.shared.track(
+            AnalyticsEvent.authAttempt,
+            properties: ["method": "apple", "mode": "signin"]
+        )
 
         do {
             let response = try await apiClient.signInWithApple(
@@ -104,7 +142,19 @@ final class AuthManager {
                 displayName: displayName
             )
             try await applyAuthenticatedState(response: response)
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authSuccess,
+                properties: ["method": "apple", "mode": "signin"]
+            )
         } catch {
+            ObservabilityService.shared.track(
+                AnalyticsEvent.authFailed,
+                properties: ["method": "apple", "mode": "signin"]
+            )
+            ObservabilityService.shared.capture(
+                error: error,
+                context: ["scope": "auth_apple_signin"]
+            )
             setError(error)
             throw error
         }
@@ -141,11 +191,13 @@ final class AuthManager {
 
     func signOut() {
         clearError()
+        ObservabilityService.shared.track(AnalyticsEvent.authSignOut)
         let accessToken = KeychainTokenStore.readToken()
         let refreshToken = KeychainTokenStore.readRefreshToken()
 
         persistSession(accessToken: nil, refreshToken: nil, user: nil)
         applyGuestState()
+        ObservabilityService.shared.setUserContext(userId: currentUserId, isGuest: isGuestMode)
         EntitlementManager.shared.resetCachedAccess()
 
         Task {
@@ -170,6 +222,8 @@ final class AuthManager {
 
         persistSession(accessToken: nil, refreshToken: nil, user: nil)
         applyGuestState()
+        ObservabilityService.shared.track(AnalyticsEvent.authSignOut, properties: ["reason": "account_deleted"])
+        ObservabilityService.shared.setUserContext(userId: currentUserId, isGuest: isGuestMode)
         EntitlementManager.shared.resetCachedAccess()
         await apiClient.clearSessionTokens()
         await EntitlementManager.shared.refreshEntitlements()
@@ -219,8 +273,14 @@ final class AuthManager {
                 let refreshed = try await apiClient.refreshSession()
                 try await applyAuthenticatedState(response: refreshed)
             } catch {
+                ObservabilityService.shared.capture(
+                    error: error,
+                    level: .warning,
+                    context: ["scope": "auth_restore_session"]
+                )
                 clearPersistedSession()
                 applyGuestState()
+                ObservabilityService.shared.setUserContext(userId: currentUserId, isGuest: isGuestMode)
                 EntitlementManager.shared.resetCachedAccess()
                 await apiClient.clearSessionTokens()
             }
@@ -303,6 +363,7 @@ final class AuthManager {
         currentUserId = response.user.id
         currentUserEmail = response.user.email
         currentDisplayName = response.user.displayName
+        ObservabilityService.shared.setUserContext(userId: response.user.id, isGuest: false)
         setManualCompEntitlement(
             isEnabled: response.user.manualComp ?? false,
             reason: response.user.manualCompReason,

@@ -1,0 +1,120 @@
+name: CI Gates
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-typecheck:
+    name: api-typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install API dependencies
+        run: npm ci
+
+      - name: Typecheck API
+        run: npm run typecheck
+
+  ios-policy:
+    name: ios-policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify iOS device policy
+        run: bash scripts/verify_ios_policy.sh
+
+  ios-unit-tests:
+    name: ios-unit-tests
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          DEVICES="$(xcrun simctl list devices available)"
+          SIM_NAME=""
+          for CANDIDATE in "iPhone 17 Pro" "iPhone 16 Pro" "iPhone 15 Pro" "iPhone 15"; do
+            if printf '%s' "$DEVICES" | grep -Fq "$CANDIDATE ("; then
+              SIM_NAME="$CANDIDATE"
+              break
+            fi
+          done
+          if [[ -z "$SIM_NAME" ]]; then
+            SIM_NAME="$(printf '%s\n' "$DEVICES" | sed -nE 's/^[[:space:]]+([^()]+) \(.+\) \((Booted|Shutdown)\)$/\1/p' | grep '^iPhone' | head -n 1 | sed 's/[[:space:]]*$//')"
+          fi
+          if [[ -z "$SIM_NAME" ]]; then
+            echo "No iPhone simulator available on runner."
+            exit 1
+          fi
+          echo "name=$SIM_NAME" >> "$GITHUB_OUTPUT"
+          echo "Using simulator: $SIM_NAME"
+
+      - name: Run PoolBright unit tests
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -scheme PoolBright \
+            -project PoolBright/PoolBright.xcodeproj \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+  ios-smoke:
+    name: ios-smoke
+    runs-on: macos-15
+    needs:
+      - api-typecheck
+      - ios-policy
+      - ios-unit-tests
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install API dependencies
+        run: npm ci
+        working-directory: api
+
+      - name: Run simulator smoke test
+        run: bash scripts/e2e_simulator_smoke.sh
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-smoke-artifacts
+          path: |
+            tmp/e2e
+            /tmp/poolbright-e2e-build.log
+            /tmp/poolbright-e2e-api.log

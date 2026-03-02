@@ -13,6 +13,7 @@ struct HomeView: View {
     @State private var showingPaywall = false
     @State private var entitlementManager = EntitlementManager.shared
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let tabBarClearance: CGFloat = 86
 
@@ -81,12 +82,17 @@ struct HomeView: View {
             viewModel.pool = appState.currentPool
             refreshWeather(for: appState.currentPool)
 
-            withAnimation(Theme.Animations.smooth) {
+            if reduceMotion {
                 appeared = true
-            }
+                animateHeaderOrb = false
+            } else {
+                withAnimation(Theme.Animations.smooth) {
+                    appeared = true
+                }
 
-            withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) {
-                animateHeaderOrb = true
+                withAnimation(.easeInOut(duration: 5).repeatForever(autoreverses: true)) {
+                    animateHeaderOrb = true
+                }
             }
         }
     }
@@ -192,6 +198,9 @@ struct HomeView: View {
         }
         .padding(Theme.Spacing.lg)
         .glassCard()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Pool status")
+        .accessibilityValue(viewModel.statusSummary)
     }
 
     private var guestAccessCard: some View {
@@ -229,6 +238,7 @@ struct HomeView: View {
                     .background(.white, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityHint("Opens sign in and account creation.")
         }
         .padding(Theme.Spacing.lg)
         .background(
@@ -278,7 +288,7 @@ struct HomeView: View {
 
                 Spacer()
 
-                Text(displayWeather?.1 == true ? "LIVE" : "PREVIEW")
+                Text(displayWeather?.1 == true ? "LIVE" : "UNAVAILABLE")
                     .font(Theme.Typography.caption)
                     .fontWeight(.bold)
                     .padding(.horizontal, Theme.Spacing.xs)
@@ -291,7 +301,7 @@ struct HomeView: View {
                 HStack(alignment: .center, spacing: Theme.Spacing.md) {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
                         Text("\(Int(weather.tempF.rounded()))°")
-                            .font(.system(size: 42, weight: .bold, design: .rounded))
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .foregroundStyle(.white)
 
                         Text("\(weather.condition.displayName) • Humidity \(Int(weather.humidity.rounded()))%")
@@ -304,7 +314,11 @@ struct HomeView: View {
                     Image(systemName: weatherSymbol(for: weather.condition))
                         .font(.system(size: 30, weight: .semibold))
                         .foregroundStyle(.white)
-                        .symbolEffect(.pulse, options: .repeating, value: weather.condition.displayName)
+                        .symbolEffect(
+                            .pulse,
+                            options: .repeating,
+                            isActive: !reduceMotion
+                        )
                 }
 
                 Text(doseAdjustmentCopy(for: weather))
@@ -329,7 +343,7 @@ struct HomeView: View {
                     }
                 }
             } else {
-                Text("Set a pool location to unlock live WeatherKit dosage guidance.")
+                Text(weatherUnavailableMessage)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(.white.opacity(0.9))
             }
@@ -348,6 +362,9 @@ struct HomeView: View {
                 .stroke(Theme.Colors.glassStroke.opacity(0.75), lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.28), radius: 16, x: 0, y: 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Weather intelligence")
+        .accessibilityValue(weatherAccessibilityValue)
     }
 
     private var displayWeather: (WeatherConditions, Bool)? {
@@ -359,23 +376,22 @@ struct HomeView: View {
             return (conditions, true)
         }
 
-        return (previewWeather, false)
-    }
-
-    private var previewWeather: WeatherConditions {
-        WeatherConditions(tempF: 84, humidity: 72, condition: .cloudy, uvIndex: 9)
+        return nil
     }
 
     private var activeWeatherAlerts: [WeatherAlert] {
-        if !weatherAlerts.isEmpty {
-            return weatherAlerts
-        }
+        weatherAlerts
+    }
 
-        if let weather = displayWeather?.0 {
-            return WeatherAdvisor.evaluate(weather)
-        }
-
-        return []
+    private var weatherUnavailableMessage: String {
+        let hasPool = viewModel.pool != nil
+        let hasCoordinates = (viewModel.pool?.locationLat != nil && viewModel.pool?.locationLon != nil)
+        return WeatherAvailabilityCopy.unavailableMessage(
+            context: .home,
+            hasPool: hasPool,
+            hasCoordinates: hasCoordinates,
+            lastError: weatherService.lastError
+        )
     }
 
     private func refreshWeather(for pool: Pool?) {
@@ -395,7 +411,7 @@ struct HomeView: View {
 
             let hasLocationInput = !zip.isEmpty || !city.isEmpty || !state.isEmpty
             guard hasLocationInput else {
-                weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                weatherAlerts = []
                 return
             }
 
@@ -415,10 +431,10 @@ struct HomeView: View {
                     if let current = weatherService.liveConditions(for: geocoded.latitude, longitude: geocoded.longitude) {
                         weatherAlerts = WeatherAdvisor.evaluate(current)
                     } else {
-                        weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                        weatherAlerts = []
                     }
                 } else {
-                    weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                    weatherAlerts = []
                 }
             }
             return
@@ -432,7 +448,7 @@ struct HomeView: View {
             if let current = weatherService.liveConditions(for: latitude, longitude: longitude) {
                 weatherAlerts = WeatherAdvisor.evaluate(current)
             } else {
-                weatherAlerts = WeatherAdvisor.evaluate(previewWeather)
+                weatherAlerts = []
             }
         }
     }
@@ -520,8 +536,12 @@ struct HomeView: View {
         if entitlementManager.hasAccess(to: .aiRecommendations) {
             Button {
                 HapticManager.impact(.light)
-                withAnimation(Theme.Animations.snappy) {
+                if reduceMotion {
                     appState.selectedTab = .insights
+                } else {
+                    withAnimation(Theme.Animations.snappy) {
+                        appState.selectedTab = .insights
+                    }
                 }
             } label: {
                 HStack(spacing: Theme.Spacing.md) {
@@ -556,6 +576,8 @@ struct HomeView: View {
                 .themed(shadow: Theme.Shadows.md)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("AI Insight")
+            .accessibilityHint("Opens the insights tab with trend intelligence.")
         } else {
             PremiumFeatureLockCard(
                 title: "AI Insight is Pro",
@@ -619,6 +641,9 @@ struct HomeView: View {
                 .clipShape(Capsule())
         }
         .padding(.vertical, Theme.Spacing.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(action.chemical.label)
+        .accessibilityValue("\(action.amountFriendly). \(action.reason)")
     }
 
     private func urgencyColor(_ urgency: DosageAction.Urgency) -> Color {
@@ -687,6 +712,7 @@ struct HomeView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, Theme.Spacing.xs)
+                .accessibilityElement(children: .combine)
             }
         }
         .padding(Theme.Spacing.md)
@@ -756,5 +782,32 @@ private struct ChemMiniCard: View {
         .background(Theme.Colors.adaptiveCard(colorScheme))
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
         .shadow(color: Theme.Colors.tealShadow, radius: 4, y: 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(value), \(status.accessibilityLabel)")
+    }
+}
+
+private extension HomeView {
+    var weatherAccessibilityValue: String {
+        guard let weather = displayWeather?.0 else {
+            return weatherUnavailableMessage
+        }
+        return "\(Int(weather.tempF.rounded())) degrees. \(weather.condition.displayName). Humidity \(Int(weather.humidity.rounded())) percent."
+    }
+}
+
+private extension ChemStatus {
+    var accessibilityLabel: String {
+        switch self {
+        case .good:
+            "in range"
+        case .warning:
+            "watch"
+        case .critical:
+            "needs action"
+        case .unknown:
+            "unknown"
+        }
     }
 }

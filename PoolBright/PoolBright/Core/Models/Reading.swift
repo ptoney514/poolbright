@@ -22,6 +22,7 @@ final class Reading {
     var userRating: Int?
     var userFeedback: String?
     var createdAt: Date
+    var serverId: String?
 
     init(
         id: UUID = UUID(),
@@ -49,6 +50,7 @@ final class Reading {
         self.waterClarityRaw = waterClarity?.rawValue
         self.engineVersion = engineVersion
         self.createdAt = createdAt
+        self.serverId = nil
     }
 
     var waterClarity: WaterClarity? {

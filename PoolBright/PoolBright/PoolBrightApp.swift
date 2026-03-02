@@ -10,6 +10,11 @@ struct PoolBrightApp: App {
             ContentView()
                 .environment(appState)
                 .task {
+                    ObservabilityService.shared.start()
+                    ObservabilityService.shared.setUserContext(
+                        userId: AuthManager.shared.currentUserId,
+                        isGuest: AuthManager.shared.isGuestMode
+                    )
                     EntitlementManager.shared.start()
                 }
         }
