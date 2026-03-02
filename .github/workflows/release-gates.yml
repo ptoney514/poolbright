@@ -1,0 +1,82 @@
+name: Release Gates
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-preflight:
+    name: release-preflight
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install API dependencies
+        run: npm ci
+        working-directory: api
+
+      - name: Typecheck API
+        run: npm run typecheck
+        working-directory: api
+
+      - name: Verify iOS device policy
+        run: bash scripts/verify_ios_policy.sh
+
+      - name: Build iOS release target
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -scheme PoolBright \
+            -project PoolBright/PoolBright.xcodeproj \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+  release-smoke:
+    name: release-smoke
+    runs-on: macos-15
+    needs:
+      - release-preflight
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Install API dependencies
+        run: npm ci
+        working-directory: api
+
+      - name: Run simulator smoke test
+        run: bash scripts/e2e_simulator_smoke.sh
+
+      - name: Upload release smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-smoke-artifacts
+          path: |
+            tmp/e2e
+            /tmp/poolbright-e2e-build.log
+            /tmp/poolbright-e2e-api.log

@@ -3,6 +3,7 @@ import SwiftData
 
 struct OnboardingFlowView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var appState: AppState
     @State private var viewModel = OnboardingViewModel()
     @State private var currentStep = 0
@@ -35,13 +36,19 @@ struct OnboardingFlowView: View {
                     .tag(6)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .animation(.easeInOut(duration: 0.3), value: currentStep)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentStep)
 
             // Navigation buttons
             HStack(spacing: Theme.Spacing.md) {
                 if currentStep > 0 {
                     Button {
-                        withAnimation { currentStep -= 1 }
+                        if reduceMotion {
+                            currentStep -= 1
+                        } else {
+                            withAnimation {
+                                currentStep -= 1
+                            }
+                        }
                     } label: {
                         HStack(spacing: Theme.Spacing.xs) {
                             Image(systemName: "chevron.left")
@@ -57,7 +64,18 @@ struct OnboardingFlowView: View {
                 if currentStep < totalSteps - 1 {
                     GradientButtonView(title: "Next", fullWidth: false) {
                         if viewModel.canAdvance(from: currentStep) {
-                            withAnimation { currentStep += 1 }
+                            let completedStep = currentStep
+                            if reduceMotion {
+                                currentStep += 1
+                            } else {
+                                withAnimation {
+                                    currentStep += 1
+                                }
+                            }
+                            ObservabilityService.shared.track(
+                                AnalyticsEvent.onboardingStepCompleted,
+                                properties: ["step_index": String(completedStep)]
+                            )
                         }
                     }
                 } else {
@@ -73,6 +91,9 @@ struct OnboardingFlowView: View {
             .padding(.bottom, Theme.Spacing.xxl)
         }
         .background(Theme.Colors.background.ignoresSafeArea())
+        .onAppear {
+            ObservabilityService.shared.track(AnalyticsEvent.onboardingStarted)
+        }
     }
 
     private func finishOnboarding() {
@@ -85,11 +106,17 @@ struct OnboardingFlowView: View {
                 try modelContext.save()
                 appState.currentPool = pool
                 appState.hasCompletedOnboarding = true
+                ObservabilityService.shared.track(
+                    AnalyticsEvent.onboardingCompleted,
+                    properties: [
+                        "pool_type": pool.poolType,
+                        "has_location": (pool.locationLat != nil && pool.locationLon != nil) ? "true" : "false"
+                    ]
+                )
 
-                // Best-effort backend sync for Pro accounts only.
+                // Queue backend sync for Pro accounts; sync manager flushes immediately when online.
                 if AuthManager.shared.isAuthenticated,
                    EntitlementManager.shared.hasAccess(to: .cloudSync) {
-                    let poolId = pool.id
                     let request = CreatePoolRequest(
                         name: pool.name,
                         volumeGallons: pool.volumeGallons,
@@ -102,22 +129,20 @@ struct OnboardingFlowView: View {
                         locationLat: pool.locationLat,
                         locationLon: pool.locationLon
                     )
-                    Task.detached {
-                        do {
-                            let apiPool = try await APIClient.shared.createPool(request)
-                            await MainActor.run { [modelContext] in
-                                let descriptor = FetchDescriptor<Pool>(predicate: #Predicate { $0.id == poolId })
-                                if let localPool = try? modelContext.fetch(descriptor).first {
-                                    localPool.serverId = apiPool.id
-                                    try? modelContext.save()
-                                }
-                            }
-                        } catch {
-                            print("[PoolBright] Backend pool sync failed: \(error.localizedDescription)")
-                        }
-                    }
+                    let payload = CreatePoolSyncPayload(localPoolId: pool.id, request: request)
+                    SyncManager.shared.queueMutation(
+                        entityType: "pool",
+                        entityId: pool.id,
+                        operation: "create",
+                        payload: payload,
+                        modelContext: modelContext
+                    )
                 }
             } catch {
+                ObservabilityService.shared.capture(
+                    error: error,
+                    context: ["scope": "onboarding_finish"]
+                )
                 modelContext.delete(pool)
             }
             isFinishing = false

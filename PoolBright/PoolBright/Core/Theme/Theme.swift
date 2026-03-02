@@ -98,22 +98,22 @@ enum Theme {
 
     // MARK: - Typography
     enum Typography {
-        static let largeTitle = Font.system(size: 34, weight: .bold, design: .default)
-        static let title = Font.system(size: 28, weight: .bold, design: .default)
-        static let title2 = Font.system(size: 22, weight: .bold, design: .default)
-        static let title3 = Font.system(size: 20, weight: .semibold, design: .default)
-        static let headline = Font.system(size: 17, weight: .semibold, design: .default)
-        static let body = Font.system(size: 17, weight: .regular, design: .default)
-        static let callout = Font.system(size: 16, weight: .regular, design: .default)
-        static let subheadline = Font.system(size: 15, weight: .regular, design: .default)
-        static let footnote = Font.system(size: 13, weight: .regular, design: .default)
-        static let caption = Font.system(size: 12, weight: .regular, design: .default)
+        static let largeTitle = Font.system(.largeTitle, design: .default, weight: .bold)
+        static let title = Font.system(.title, design: .default, weight: .bold)
+        static let title2 = Font.system(.title2, design: .default, weight: .bold)
+        static let title3 = Font.system(.title3, design: .default, weight: .semibold)
+        static let headline = Font.system(.headline, design: .default, weight: .semibold)
+        static let body = Font.system(.body, design: .default, weight: .regular)
+        static let callout = Font.system(.callout, design: .default, weight: .regular)
+        static let subheadline = Font.system(.subheadline, design: .default, weight: .regular)
+        static let footnote = Font.system(.footnote, design: .default, weight: .regular)
+        static let caption = Font.system(.caption, design: .default, weight: .regular)
 
         // Monospaced for chemical readings
-        static let monoLarge = Font.system(size: 28, weight: .bold, design: .monospaced)
-        static let monoMedium = Font.system(size: 20, weight: .semibold, design: .monospaced)
-        static let monoSmall = Font.system(size: 15, weight: .medium, design: .monospaced)
-        static let monoCaption = Font.system(size: 12, weight: .medium, design: .monospaced)
+        static let monoLarge = Font.system(.title2, design: .monospaced, weight: .bold)
+        static let monoMedium = Font.system(.title3, design: .monospaced, weight: .semibold)
+        static let monoSmall = Font.system(.body, design: .monospaced, weight: .medium)
+        static let monoCaption = Font.system(.caption, design: .monospaced, weight: .medium)
     }
 
     // MARK: - Spacing

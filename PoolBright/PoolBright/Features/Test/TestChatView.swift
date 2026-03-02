@@ -6,6 +6,7 @@ import UIKit
 struct TestChatView: View {
     @Bindable var vm: TestChatViewModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isInputFocused: Bool
     @State private var keyboardHeight: CGFloat = 0
     @State private var showingPaywall = false
@@ -48,6 +49,7 @@ struct TestChatView: View {
                     if vm.chatState == .generating {
                         TypingIndicator()
                             .id("typing")
+                            .accessibilityHidden(true)
                     }
 
                     Color.clear
@@ -151,6 +153,7 @@ struct TestChatView: View {
                                     .strokeBorder(Theme.Colors.poolTeal.opacity(0.25), lineWidth: 0.5)
                             )
                     }
+                    .accessibilityHint("Sends \(reply).")
                 }
             }
             .padding(.horizontal, Theme.Spacing.md)
@@ -178,6 +181,8 @@ struct TestChatView: View {
                         isInputFocused = false
                         vm.send()
                     }
+                    .accessibilityLabel("Test response")
+                    .accessibilityHint("Type your water reading or response.")
 
                 Button {
                     HapticManager.impact(.medium)
@@ -193,6 +198,8 @@ struct TestChatView: View {
                         )
                 }
                 .disabled(!canSend)
+                .accessibilityLabel("Send message")
+                .accessibilityHint("Submits your test response.")
             }
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.vertical, Theme.Spacing.sm)
@@ -200,7 +207,7 @@ struct TestChatView: View {
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        withAnimation(.easeOut(duration: 0.3)) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
             proxy.scrollTo(bottomAnchorID, anchor: .bottom)
         }
     }
@@ -230,6 +237,7 @@ struct TestChatView: View {
 
 private struct TypingIndicator: View {
     @State private var activeDot = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let timer = Timer.publish(every: 0.4, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -259,11 +267,12 @@ private struct TypingIndicator: View {
 
             Spacer(minLength: Theme.Spacing.xxxl)
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .onReceive(timer) { _ in
-            activeDot = (activeDot + 1) % 3
+            .padding(.horizontal, Theme.Spacing.md)
+            .onReceive(timer) { _ in
+                guard !reduceMotion else { return }
+                activeDot = (activeDot + 1) % 3
+            }
         }
-    }
 }
 
 // MARK: - Mission Command Card

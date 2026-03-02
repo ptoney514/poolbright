@@ -259,12 +259,26 @@ final class TestChatViewModel {
             currentDosageOutput = output
 
             modelContext.insert(reading)
-            try? modelContext.save()
+            do {
+                try modelContext.save()
+                ObservabilityService.shared.track(
+                    AnalyticsEvent.readingLogged,
+                    properties: [
+                        "pool_type": pool.poolType,
+                        "status": output.status.rawValue
+                    ]
+                )
+            } catch {
+                ObservabilityService.shared.capture(
+                    error: error,
+                    context: ["scope": "reading_save"]
+                )
+            }
 
             WidgetDataManager.update(pool: pool, reading: reading)
             HapticManager.notification(.success)
 
-            // Best-effort backend sync for Pro accounts only.
+            // Queue backend sync for Pro accounts; sync manager flushes immediately when online.
             if AuthManager.shared.isAuthenticated,
                EntitlementManager.shared.hasAccess(to: .cloudSync),
                let serverId = pool.serverId {
@@ -280,13 +294,18 @@ final class TestChatViewModel {
                     userRating: nil,
                     userFeedback: nil
                 )
-                Task.detached {
-                    do {
-                        _ = try await APIClient.shared.createReading(poolId: serverId, reading: readingRequest)
-                    } catch {
-                        print("[PoolBright] Backend reading sync failed: \(error.localizedDescription)")
-                    }
-                }
+                let payload = CreateReadingSyncPayload(
+                    localReadingId: reading.id,
+                    serverPoolId: serverId,
+                    request: readingRequest
+                )
+                SyncManager.shared.queueMutation(
+                    entityType: "reading",
+                    entityId: reading.id,
+                    operation: "create",
+                    payload: payload,
+                    modelContext: modelContext
+                )
             }
 
             updateMissionStateAfterReading(reading: reading, output: output)
@@ -305,7 +324,29 @@ final class TestChatViewModel {
         guard let latest = pool.readings.sorted(by: { $0.createdAt > $1.createdAt }).first else { return }
         latest.userRating = userRating
         latest.userFeedback = userFeedback
-        try? modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            ObservabilityService.shared.capture(
+                error: error,
+                context: ["scope": "reading_feedback_save"]
+            )
+        }
+
+        if AuthManager.shared.isAuthenticated,
+           EntitlementManager.shared.hasAccess(to: .cloudSync),
+           let serverReadingId = latest.serverId,
+           !serverReadingId.isEmpty {
+            let update = UpdateReadingRequest(userRating: userRating, userFeedback: userFeedback)
+            let payload = UpdateReadingSyncPayload(serverReadingId: serverReadingId, request: update)
+            SyncManager.shared.queueMutation(
+                entityType: "reading",
+                entityId: latest.id,
+                operation: "update",
+                payload: payload,
+                modelContext: modelContext
+            )
+        }
     }
 
     // MARK: - Helpers

@@ -1,0 +1,16 @@
+DATABASE_URL=postgres://user:password@host.neon.tech/dbname?sslmode=require
+JWT_SECRET=replace-with-a-long-random-secret
+RESEND_API_KEY=re_xxx
+RESEND_FROM_EMAIL=PoolBright <noreply@example.com>
+RESET_PASSWORD_URL_BASE=poolbright://reset-password?token={token}
+APPLE_SHARED_SECRET=optional-for-receipt-validation
+APPLE_BUNDLE_ID=com.poolbright.app
+APP_ENV=development
+CORS_ALLOWED_ORIGINS=http://localhost:3000
+OBS_ENABLED=true
+# Optional: generic webhook endpoint for 5xx alerts.
+OBS_ALERT_WEBHOOK_URL=
+# Optional: minimum status code that triggers alert webhook (default: 500)
+OBS_ALERT_MIN_STATUS=500
+# Optional: Sentry DSN for API unhandled error capture.
+OBS_SENTRY_DSN=

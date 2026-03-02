@@ -6,7 +6,7 @@ This folder contains static legal pages for `poolbright.app`.
 
 - Privacy Policy: `/privacy` -> `site/privacy/index.html`
 - Terms of Service: `/terms` -> `site/terms/index.html`
-- Mission Share (read-only scaffold): `/share/mission` -> `site/share/mission/index.html`
+- Mission Share (read-only page): `/share/mission` -> `site/share/mission/index.html`
 
 ## Notes
 

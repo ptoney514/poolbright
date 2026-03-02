@@ -1,8 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Offline sync queue — queues mutations when offline, replays when connected.
-/// Phase 2: Will sync with Hono API on Cloudflare Workers.
+/// Offline sync queue — queues mutations when offline, then replays when connected.
 @Model
 final class MutationRecord {
     var id: UUID

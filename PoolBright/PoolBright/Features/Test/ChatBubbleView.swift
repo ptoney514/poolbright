@@ -44,5 +44,8 @@ struct ChatBubbleView: View {
             if !message.isUser { Spacer(minLength: Theme.Spacing.xxxl) }
         }
         .padding(.horizontal, Theme.Spacing.md)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(message.isUser ? "You" : "PoolBright")
+        .accessibilityValue(message.text)
     }
 }

@@ -1,6 +1,13 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { authMiddleware } from "./middleware/auth";
+import {
+  captureUnhandledError,
+  finalizeRequestTrace,
+  isProduction,
+  startRequestTrace,
+  type RequestTrace,
+} from "./lib/observability";
 import authRoutes from "./routes/auth";
 import poolRoutes from "./routes/pools";
 import readingRoutes from "./routes/readings";
@@ -16,19 +23,21 @@ type Env = {
     APPLE_BUNDLE_ID?: string;
     APP_ENV?: string;
     CORS_ALLOWED_ORIGINS?: string;
+    OBS_ENABLED?: string;
+    OBS_ALERT_WEBHOOK_URL?: string;
+    OBS_ALERT_MIN_STATUS?: string;
+    OBS_SENTRY_DSN?: string;
   };
   Variables: {
     userId: string;
     tokenJti: string;
     tokenExpiresAt: number;
+    requestId: string;
+    requestStartedAtMs: number;
   };
 };
 
 const app = new Hono<Env>();
-
-function isProduction(bindings: Env["Bindings"]): boolean {
-  return bindings.APP_ENV?.toLowerCase() === "production";
-}
 
 function parseAllowedOrigins(value?: string): Set<string> {
   if (!value) {
@@ -63,6 +72,17 @@ function resolveCorsOrigin(origin: string, bindings: Env["Bindings"]): string | 
   return null;
 }
 
+function missingCoreBindings(bindings: Env["Bindings"]): string[] {
+  const missing: string[] = [];
+  if (!bindings.DATABASE_URL || bindings.DATABASE_URL.trim().length === 0) {
+    missing.push("DATABASE_URL");
+  }
+  if (!bindings.JWT_SECRET || bindings.JWT_SECRET.trim().length === 0) {
+    missing.push("JWT_SECRET");
+  }
+  return missing;
+}
+
 app.use(
   "*",
   cors({
@@ -71,6 +91,42 @@ app.use(
     allowHeaders: ["Content-Type", "Authorization"],
   })
 );
+
+app.use("*", async (c, next) => {
+  const trace = startRequestTrace(c);
+  c.set("requestId", trace.requestId);
+  c.set("requestStartedAtMs", trace.startedAtMs);
+  c.header("X-Request-ID", trace.requestId);
+
+  let statusCode = 500;
+  try {
+    await next();
+    statusCode = c.res.status;
+  } finally {
+    await finalizeRequestTrace(c, trace, statusCode);
+  }
+});
+
+app.use("*", async (c, next) => {
+  if (c.req.path === "/") {
+    await next();
+    return;
+  }
+
+  const missing = missingCoreBindings(c.env);
+  if (missing.length > 0) {
+    return c.json(
+      {
+        error: "Missing required environment bindings",
+        missing,
+        requestId: readStringVariable(c, "requestId"),
+      },
+      503
+    );
+  }
+
+  await next();
+});
 
 // Health check
 app.get("/", (c) => {
@@ -86,18 +142,58 @@ app.use("/readings/*", authMiddleware);
 app.route("/pools", poolRoutes);
 app.route("/", readingRoutes);
 
-// Global error handler
-app.onError((err, c) => {
-  console.error("Unhandled error:", err);
-  if (isProduction(c.env)) {
-    return c.json({ error: "Internal server error" }, 500);
+function readStringVariable(c: { var?: Record<string, unknown> }, key: string): string | undefined {
+  const value = c.var?.[key];
+  if (typeof value !== "string") {
+    return undefined;
   }
-  return c.json({ error: "Internal server error", details: err.message }, 500);
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function readNumberVariable(c: { var?: Record<string, unknown> }, key: string): number | undefined {
+  const value = c.var?.[key];
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  return undefined;
+}
+
+function buildTraceFromContext(c: { req: { method: string; path: string; url: string; header: (name: string) => string | undefined }; var?: Record<string, unknown> }): RequestTrace {
+  return {
+    requestId: readStringVariable(c, "requestId") ?? crypto.randomUUID(),
+    startedAtMs: readNumberVariable(c, "requestStartedAtMs") ?? Date.now(),
+    method: c.req.method,
+    path: c.req.path,
+    url: c.req.url,
+    ip: c.req.header("CF-Connecting-IP") ?? c.req.header("X-Forwarded-For") ?? "unknown",
+    userAgent: c.req.header("User-Agent") ?? "unknown",
+  };
+}
+
+// Global error handler
+app.onError(async (err, c) => {
+  const trace = buildTraceFromContext(c);
+  await captureUnhandledError(c, trace, err);
+  c.header("X-Request-ID", trace.requestId);
+
+  if (isProduction(c.env)) {
+    return c.json({ error: "Internal server error", requestId: trace.requestId }, 500);
+  }
+  const details = err instanceof Error ? err.message : String(err);
+  return c.json(
+    { error: "Internal server error", requestId: trace.requestId, details },
+    500
+  );
 });
 
 // 404 handler
 app.notFound((c) => {
-  return c.json({ error: "Not found" }, 404);
+  const requestId = readStringVariable(c, "requestId");
+  if (requestId) {
+    c.header("X-Request-ID", requestId);
+  }
+  return c.json({ error: "Not found", requestId }, 404);
 });
 
 export default app;
