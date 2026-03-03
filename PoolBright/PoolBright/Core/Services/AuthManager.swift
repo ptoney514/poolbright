@@ -189,6 +189,47 @@ final class AuthManager {
         }
     }
 
+    func updateDisplayName(_ displayName: String) async throws {
+        guard isAuthenticated, !isGuestMode else {
+            let error = ProfileUpdateError.requiresAuthenticatedAccount
+            setError(error)
+            throw error
+        }
+
+        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else {
+            let error = ProfileUpdateError.invalidDisplayName
+            setError(error)
+            throw error
+        }
+
+        isLoading = true
+        authError = nil
+        defer { isLoading = false }
+
+        do {
+            let updatedUser = try await apiClient.updateProfile(displayName: trimmed)
+            currentDisplayName = updatedUser.displayName
+            defaults.set(updatedUser.displayName, forKey: userDisplayNameDefaultsKey)
+
+            if let email = updatedUser.email {
+                currentUserEmail = email
+                defaults.set(email, forKey: userEmailDefaultsKey)
+            }
+
+            setManualCompEntitlement(
+                isEnabled: updatedUser.manualComp ?? false,
+                reason: updatedUser.manualCompReason,
+                expiresAt: updatedUser.manualCompExpiresAt
+            )
+            authError = nil
+            ObservabilityService.shared.track("profile_display_name_updated")
+        } catch {
+            setError(error)
+            throw error
+        }
+    }
+
     func signOut() {
         clearError()
         ObservabilityService.shared.track(AnalyticsEvent.authSignOut)
@@ -396,6 +437,8 @@ final class AuthManager {
     private func setError(_ error: Error) {
         if let apiError = error as? APIClient.APIError {
             authError = apiError.errorDescription
+        } else if let profileError = error as? ProfileUpdateError {
+            authError = profileError.errorDescription
         } else if let persistenceError = error as? SessionPersistenceError {
             authError = persistenceError.errorDescription
         } else {
@@ -410,6 +453,20 @@ private extension AuthManager {
 
         var errorDescription: String? {
             "Unable to securely store your session. Please try again."
+        }
+    }
+
+    enum ProfileUpdateError: LocalizedError {
+        case requiresAuthenticatedAccount
+        case invalidDisplayName
+
+        var errorDescription: String? {
+            switch self {
+            case .requiresAuthenticatedAccount:
+                return "Sign in to edit your profile."
+            case .invalidDisplayName:
+                return "Display name must be at least 2 characters."
+            }
         }
     }
 }

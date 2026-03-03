@@ -175,6 +175,16 @@ actor APIClient {
         try await get("/auth/entitlements", as: APIEntitlementsResponse.self)
     }
 
+    func updateProfile(displayName: String) async throws -> APIUser {
+        let request = UpdateProfileRequest(displayName: displayName)
+        return try await patch(
+            "/auth/profile",
+            body: request,
+            as: UserResponse.self,
+            includeAuthToken: true
+        ).user
+    }
+
     func deleteAccount() async throws {
         try await delete("/auth/account")
         clearSessionTokens()
@@ -242,6 +252,18 @@ actor APIClient {
         includeAuthToken: Bool = true
     ) async throws -> T {
         var request = try makeRequest(path: path, method: "PUT", includeAuthToken: includeAuthToken)
+        request.httpBody = try encoder.encode(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        return try await execute(request, as: type)
+    }
+
+    private func patch<B: Encodable, T: Decodable>(
+        _ path: String,
+        body: B,
+        as type: T.Type,
+        includeAuthToken: Bool = true
+    ) async throws -> T {
+        var request = try makeRequest(path: path, method: "PATCH", includeAuthToken: includeAuthToken)
         request.httpBody = try encoder.encode(body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return try await execute(request, as: type)
@@ -647,6 +669,10 @@ struct ReceiptSyncRequest: Encodable {
     let receiptData: String
 }
 
+struct UpdateProfileRequest: Encodable {
+    let displayName: String
+}
+
 struct EmptyBody: Encodable {}
 
 struct SuccessResponse: Decodable {
@@ -663,6 +689,10 @@ struct PoolResponse: Decodable {
 
 struct ReadingResponse: Decodable {
     let reading: APIReading
+}
+
+struct UserResponse: Decodable {
+    let user: APIUser
 }
 
 struct PaginatedReadings: Decodable {

@@ -176,52 +176,46 @@ struct MyPoolsView: View {
                     .accessibilityHint("Opens sign in and account creation.")
                 }
 
-                if AuthManager.shared.isAuthenticated {
-                    Menu {
-                        if entitlementManager.hasStoreKitAccess {
-                            Button {
-                                openSubscriptions()
-                            } label: {
-                                Label("Manage Subscription", systemImage: "creditcard")
-                            }
-                        } else if entitlementManager.accessTier == .complimentary {
-                            Button {} label: {
-                                Label("Complimentary Pro Access", systemImage: "gift.fill")
-                            }
-                            .disabled(true)
-                        } else {
-                            Button {
-                                showingPaywall = true
-                            } label: {
-                                Label("Upgrade to Pro", systemImage: "sparkles")
-                            }
-                        }
-
-                        Button {
+                NavigationLink {
+                    ProfileView(
+                        themeVariant: $appState.themeVariant,
+                        onRequestSignIn: {
+                            showingAuthSheet = true
+                        },
+                        onUpgrade: {
+                            showingPaywall = true
+                        },
+                        onManageSubscription: {
+                            openSubscriptions()
+                        },
+                        onRestorePurchases: {
                             restorePurchases()
-                        } label: {
-                            Label("Restore Purchases", systemImage: "arrow.clockwise")
+                        },
+                        onSignOut: {
+                            showingSignOutConfirmation = true
+                        },
+                        onDeleteAccount: {
+                            showingDeleteAccountConfirmation = true
                         }
+                    )
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(Theme.Colors.adaptiveCard(colorScheme))
+                            .frame(width: 38, height: 38)
+                            .overlay(
+                                Circle()
+                                    .stroke(Theme.Colors.cardStroke(colorScheme), lineWidth: 0.8)
+                            )
 
-                        Divider()
-
-                        Button { showingSignOutConfirmation = true } label: {
-                            Label("Sign Out", systemImage: "arrow.right.square")
-                        }
-                        Button(role: .destructive) { showingDeleteAccountConfirmation = true } label: {
-                            Label("Delete Account", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
-                            .frame(width: 36, height: 36)
-                            .background(Theme.Colors.adaptiveCard(colorScheme), in: Circle())
+                        Text(profileInitials)
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Account settings")
-                    .accessibilityHint("Opens subscription and account options.")
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profile")
+                .accessibilityHint("Opens profile, account, and subscription controls.")
 
                 Button {
                     sheetMode = .create
@@ -292,6 +286,19 @@ struct MyPoolsView: View {
                 syncStatusBanner
             }
         }
+    }
+
+    private var profileInitials: String {
+        let source = (AuthManager.shared.currentDisplayName ?? AuthManager.shared.currentUserEmail ?? "PB")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !source.isEmpty else { return "PB" }
+
+        let parts = source.split(separator: " ")
+        if parts.count >= 2 {
+            return "\(parts[0].prefix(1))\(parts[1].prefix(1))".uppercased()
+        }
+
+        return String(source.prefix(2)).uppercased()
     }
 
     private var variantStyleRow: some View {
