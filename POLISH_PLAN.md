@@ -2,6 +2,15 @@
 
 Branch: `codex/polish-ui-iteration`
 
+## Current Status (March 3, 2026)
+- Phase 3 Variant B is implemented:
+  - Variant-aware theme token layer via `ThemeVariant`.
+  - Re-skinned `Home`, `Insights`, `My Pools`, and the custom tab bar.
+- Auth reliability fixes are implemented and released:
+  - iOS default API base URL now points to the active production worker.
+  - Backend signup hashing updated for Cloudflare Workers PBKDF2 limits.
+  - Apple sign-in flow hardened for existing-email account linking.
+
 ## Goal
 Polish the redesigned experience by making multi-water-body management fully functional, enabling reliable live WeatherKit inputs through geocoding, and producing a second visual design direction for product selection.
 
