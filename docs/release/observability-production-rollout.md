@@ -31,6 +31,21 @@ This runbook covers issue #33: configuring observability variables for productio
 
 Use CI/build-system secret injection for secret values (do not commit keys/DSNs).
 
+Release build example (injecting secrets at build time):
+
+```bash
+xcodebuild archive \
+  -scheme PoolBright \
+  -project PoolBright/PoolBright.xcodeproj \
+  -configuration Release \
+  -destination 'generic/platform=iOS' \
+  OBS_ENABLED=YES \
+  OBS_ENVIRONMENT=production \
+  OBS_POSTHOG_HOST="https://us.i.posthog.com" \
+  OBS_POSTHOG_API_KEY="$OBS_POSTHOG_API_KEY" \
+  OBS_SENTRY_DSN="$OBS_SENTRY_DSN"
+```
+
 ## API Configuration
 
 Non-secret production defaults are committed in `api/wrangler.toml`:
@@ -46,6 +61,17 @@ cd api
 wrangler secret put OBS_ALERT_WEBHOOK_URL
 wrangler secret put OBS_SENTRY_DSN
 ```
+
+## Executed Verification (2026-03-02)
+
+- Confirmed production Worker version includes:
+  - `OBS_ENABLED = true`
+  - `OBS_ALERT_MIN_STATUS = 500`
+  - `OBS_SENTRY_DSN` as `secret_text`
+- Confirmed live production endpoint:
+  - `https://poolbright-api.pernell.workers.dev/`
+- Verified API request observability logs in production via `wrangler tail`.
+- Verified Sentry DSN ingestion for API and iOS projects by posting test events to each Sentry Store endpoint (HTTP 200 responses).
 
 ## Post-Deploy Smoke Checklist
 
