@@ -40,9 +40,11 @@ const FORGOT_PASSWORD_RATE_LIMIT = 5;
 const RESET_PASSWORD_RATE_LIMIT = 10;
 const REFRESH_RATE_LIMIT = 30;
 const RECEIPT_SYNC_RATE_LIMIT = 20;
+const PROFILE_UPDATE_RATE_LIMIT = 20;
 const RATE_LIMIT_STORE_SOFT_MAX = 5000;
 
 const MAX_RECEIPT_BYTES = 128_000;
+const MAX_DISPLAY_NAME_LENGTH = 60;
 
 type Env = {
   Bindings: {
@@ -930,6 +932,52 @@ auth.get("/entitlements", authMiddleware, async (c) => {
   }
 
   return c.json(buildEntitlementsPayload(user));
+});
+
+auth.patch("/profile", authMiddleware, async (c) => {
+  const rateLimitResponse = applyRateLimit(c, "profile-update", PROFILE_UPDATE_RATE_LIMIT);
+  if (rateLimitResponse) {
+    return rateLimitResponse;
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json<Record<string, unknown>>();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
+
+  const rawDisplayName = body.displayName ?? body.display_name;
+  if (typeof rawDisplayName !== "string") {
+    return c.json({ error: "displayName must be a string" }, 400);
+  }
+
+  const displayName = rawDisplayName.trim();
+  if (displayName.length < 2) {
+    return c.json({ error: "Display name must be at least 2 characters" }, 400);
+  }
+  if (displayName.length > MAX_DISPLAY_NAME_LENGTH) {
+    return c.json({ error: `Display name must be at most ${MAX_DISPLAY_NAME_LENGTH} characters` }, 400);
+  }
+
+  const userId = c.get("userId");
+  const db = createDb(c.env.DATABASE_URL);
+  const now = new Date();
+
+  const [updatedUser] = await db
+    .update(users)
+    .set({
+      displayName,
+      updatedAt: now,
+    })
+    .where(eq(users.id, userId))
+    .returning();
+
+  if (!updatedUser) {
+    return c.json({ error: "Account not found" }, 404);
+  }
+
+  return c.json({ user: toPublicUser(updatedUser) });
 });
 
 auth.delete("/account", authMiddleware, async (c) => {
