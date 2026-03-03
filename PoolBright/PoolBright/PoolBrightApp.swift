@@ -17,6 +17,12 @@ struct PoolBrightApp: App {
                     )
                     EntitlementManager.shared.start()
                 }
+                .onAppear {
+                    ThemeVariant.current = appState.themeVariant
+                }
+                .onChange(of: appState.themeVariant) { _, newVariant in
+                    ThemeVariant.current = newVariant
+                }
         }
         .modelContainer(
             for: [

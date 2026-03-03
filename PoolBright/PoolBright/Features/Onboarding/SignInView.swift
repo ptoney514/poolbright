@@ -233,7 +233,10 @@ struct SignInView: View {
                 appState.hasAuthenticated = true
             } catch {
                 HapticManager.notification(.error)
-                errorMessage = "Sign in failed. Check your credentials and try again."
+                errorMessage = resolvedAuthError(
+                    for: error,
+                    fallback: "Sign in failed. Check your credentials and try again."
+                )
             }
             isLoading = false
         }
@@ -276,7 +279,10 @@ struct SignInView: View {
                 appState.hasAuthenticated = true
             } catch {
                 HapticManager.notification(.error)
-                errorMessage = "Sign up failed. This email may already be registered."
+                errorMessage = resolvedAuthError(
+                    for: error,
+                    fallback: "Sign up failed. Please review your details and try again."
+                )
             }
             isLoading = false
         }
@@ -337,7 +343,10 @@ struct SignInView: View {
                     appState.hasAuthenticated = true
                 } catch {
                     HapticManager.notification(.error)
-                    errorMessage = "Sign in failed. Please try again."
+                    errorMessage = resolvedAuthError(
+                        for: error,
+                        fallback: "Sign in failed. Please try again."
+                    )
                     ObservabilityService.shared.capture(
                         error: error,
                         context: ["scope": "apple_signin_task"]
@@ -384,5 +393,41 @@ struct SignInView: View {
         .padding(.horizontal, Theme.Spacing.md)
         .padding(.vertical, Theme.Spacing.xs)
         .background(Theme.Colors.poolTeal.opacity(0.1), in: Capsule())
+    }
+
+    private func resolvedAuthError(for error: Error, fallback: String) -> String {
+        if let authError = AuthManager.shared.authError?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !authError.isEmpty {
+            return userFacingAuthCopy(from: authError, fallback: fallback)
+        }
+
+        if let apiError = error as? APIClient.APIError,
+           let description = apiError.errorDescription?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !description.isEmpty {
+            return userFacingAuthCopy(from: description, fallback: fallback)
+        }
+
+        let localized = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        if localized.isEmpty {
+            return fallback
+        }
+        return userFacingAuthCopy(from: localized, fallback: fallback)
+    }
+
+    private func userFacingAuthCopy(from raw: String, fallback: String) -> String {
+        let lower = raw.lowercased()
+        if lower.contains("could not resolve host")
+            || lower.contains("cannot find host")
+            || lower.contains("a server with the specified hostname could not be found")
+            || lower.contains("network connection was lost")
+            || lower.contains("could not connect to the server") {
+            return "PoolBright sign-in service is temporarily unavailable. Update to the latest TestFlight build and try again in a moment."
+        }
+        if lower.contains("server error") {
+            return "PoolBright sign-in service is currently unavailable. Please try again shortly."
+        }
+        return raw.isEmpty ? fallback : raw
     }
 }

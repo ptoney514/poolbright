@@ -175,6 +175,14 @@ function readTrimmedString(
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function isUniqueConstraintError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const message = error.message.toLowerCase();
+  return message.includes("duplicate key") || message.includes("unique constraint");
+}
+
 function buildResetUrl(base: string, token: string): string {
   if (base.includes("{token}")) {
     return base.replace("{token}", encodeURIComponent(token));
@@ -503,16 +511,45 @@ auth.post("/apple", async (c) => {
     .where(eq(users.appleUserId, appleUserId))
     .limit(1);
 
+  if (!user && email) {
+    const [userByEmail] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    if (userByEmail) {
+      if (userByEmail.appleUserId && userByEmail.appleUserId !== appleUserId) {
+        return c.json({ error: "Email is already linked to a different Apple account" }, 409);
+      }
+      const [linkedUser] = await db
+        .update(users)
+        .set({
+          appleUserId,
+          displayName: userByEmail.displayName ?? displayName ?? null,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, userByEmail.id))
+        .returning();
+      user = linkedUser;
+    }
+  }
+
   if (!user) {
-    const [newUser] = await db
-      .insert(users)
-      .values({
-        appleUserId,
-        email: email ?? null,
-        displayName: displayName ?? null,
-      })
-      .returning();
-    user = newUser;
+    try {
+      const [newUser] = await db
+        .insert(users)
+        .values({
+          appleUserId,
+          email: email ?? null,
+          displayName: displayName ?? null,
+        })
+        .returning();
+      user = newUser;
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        return c.json(
+          { error: "An account with this email already exists. Sign in with email first, then retry Apple sign-in." },
+          409
+        );
+      }
+      throw error;
+    }
   }
 
   const session = await issueAuthSession(db, user.id, c.env.JWT_SECRET);

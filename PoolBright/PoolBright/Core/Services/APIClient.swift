@@ -2,6 +2,8 @@ import Foundation
 
 actor APIClient {
     static let shared = APIClient()
+    static let productionBaseURL = "https://poolbright-api.pernell.workers.dev"
+    static let legacyBaseURL = "https://poolbright-api.workers.dev"
 
     let baseURL: String
     private var authToken: String?
@@ -24,7 +26,17 @@ actor APIClient {
         return e
     }()
 
-    init(baseURL: String = "https://poolbright-api.workers.dev") {
+    static var defaultBaseURL: String {
+        guard
+            let configured = Bundle.main.object(forInfoDictionaryKey: "API_BASE_URL") as? String,
+            !configured.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            return productionBaseURL
+        }
+        return configured
+    }
+
+    init(baseURL: String = APIClient.defaultBaseURL) {
         self.baseURL = baseURL
     }
 

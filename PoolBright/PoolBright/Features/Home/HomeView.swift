@@ -241,17 +241,11 @@ struct HomeView: View {
             .accessibilityHint("Opens sign in and account creation.")
         }
         .padding(Theme.Spacing.lg)
-        .background(
-            LinearGradient(
-                colors: [Theme.Colors.azure.opacity(0.96), Theme.Colors.poolTeal.opacity(0.95)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Theme.Colors.guestCardGradient)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
-                .stroke(Theme.Colors.glassStroke.opacity(0.8), lineWidth: 0.8)
+                .stroke(Theme.Colors.heroStroke, lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.22), radius: 12, x: 0, y: 6)
     }
@@ -349,17 +343,11 @@ struct HomeView: View {
             }
         }
         .padding(Theme.Spacing.lg)
-        .background(
-            LinearGradient(
-                colors: [Theme.Colors.blueDepth.opacity(0.95), Theme.Colors.azure.opacity(0.95)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Theme.Colors.weatherCardGradient)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
-                .stroke(Theme.Colors.glassStroke.opacity(0.75), lineWidth: 0.8)
+                .stroke(Theme.Colors.heroStroke, lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.28), radius: 16, x: 0, y: 8)
         .accessibilityElement(children: .combine)
@@ -549,7 +537,7 @@ struct HomeView: View {
                         .font(.system(size: 24, weight: .medium))
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
-                        .background(.white.opacity(0.2))
+                        .background((ThemeVariant.current == .variantB ? Theme.Colors.card.opacity(0.3) : .white.opacity(0.2)))
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous))
 
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -810,4 +798,46 @@ private extension ChemStatus {
             "unknown"
         }
     }
+}
+
+#Preview("Home • Variant A") {
+    let appState = AppState()
+    appState.themeVariant = .variantA
+    ThemeVariant.current = .variantA
+
+    return HomeView(appState: appState)
+        .environment(appState)
+        .modelContainer(
+            for: [
+                Pool.self,
+                Reading.self,
+                MutationRecord.self,
+                ChemicalLog.self,
+                PoolNote.self,
+                TreatmentMission.self,
+                TreatmentMissionEvent.self
+            ],
+            inMemory: true
+        )
+}
+
+#Preview("Home • Variant B") {
+    let appState = AppState()
+    appState.themeVariant = .variantB
+    ThemeVariant.current = .variantB
+
+    return HomeView(appState: appState)
+        .environment(appState)
+        .modelContainer(
+            for: [
+                Pool.self,
+                Reading.self,
+                MutationRecord.self,
+                ChemicalLog.self,
+                PoolNote.self,
+                TreatmentMission.self,
+                TreatmentMissionEvent.self
+            ],
+            inMemory: true
+        )
 }

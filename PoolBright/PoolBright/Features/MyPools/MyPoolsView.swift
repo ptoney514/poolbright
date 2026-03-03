@@ -228,7 +228,7 @@ struct MyPoolsView: View {
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.Colors.onPrimaryButton)
                         .frame(width: 42, height: 42)
                         .background(Theme.Colors.ctaGradient, in: Circle())
                         .shadow(color: Theme.Colors.midnight.opacity(0.2), radius: 8, x: 0, y: 4)
@@ -264,6 +264,8 @@ struct MyPoolsView: View {
             .padding(.vertical, Theme.Spacing.xs)
             .background(Theme.Colors.poolTeal.opacity(0.1), in: Capsule())
 
+            variantStyleRow
+
             if pools.count == 1 {
                 Text("Tip: Add your hot tub here so dosing logic stays tied to the right body.")
                     .font(Theme.Typography.caption)
@@ -292,6 +294,42 @@ struct MyPoolsView: View {
         }
     }
 
+    private var variantStyleRow: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Label("Design", systemImage: "paintpalette.fill")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+            Spacer()
+
+            Picker(
+                "Design Variant",
+                selection: Binding(
+                    get: { appState.themeVariant },
+                    set: { newValue in
+                        appState.themeVariant = newValue
+                        HapticManager.selection()
+                    }
+                )
+            ) {
+                ForEach(ThemeVariant.allCases) { variant in
+                    Text(variant.shortLabel).tag(variant)
+                }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 126)
+            .accessibilityLabel("Design variant")
+            .accessibilityHint("Switches between style Variant A and Variant B.")
+        }
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(Theme.Colors.adaptiveCard(colorScheme), in: Capsule())
+        .overlay(
+            Capsule()
+                .stroke(Theme.Colors.cardStroke(colorScheme), lineWidth: 0.8)
+        )
+    }
+
     private var filterRow: some View {
         HStack(spacing: Theme.Spacing.xs) {
             ForEach(WaterBodyFilter.allCases) { filter in
@@ -308,7 +346,7 @@ struct MyPoolsView: View {
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(
                             selectedFilter == filter
-                                ? .white
+                                ? Theme.Colors.selectedChipText
                                 : Theme.Colors.adaptiveTextSecondary(colorScheme)
                         )
                         .padding(.horizontal, Theme.Spacing.sm)
@@ -318,8 +356,12 @@ struct MyPoolsView: View {
                                 .fill(
                                     selectedFilter == filter
                                         ? AnyShapeStyle(Theme.Colors.ctaGradient)
-                                        : AnyShapeStyle(Theme.Colors.adaptiveCard(colorScheme))
+                                        : AnyShapeStyle(Theme.Colors.chipSurface(colorScheme))
                                 )
+                                .overlay {
+                                    Capsule()
+                                        .stroke(Theme.Colors.chipStroke(colorScheme), lineWidth: selectedFilter == filter ? 0 : 0.8)
+                                }
                         }
                 }
                 .buttonStyle(.plain)
@@ -1584,11 +1626,38 @@ private struct WaterBodyEditorSheet: View {
     }
 }
 
-#Preview {
-    NavigationStack {
-        MyPoolsView(appState: AppState())
+#Preview("My Pools • Variant A") {
+    let appState = AppState()
+    appState.themeVariant = .variantA
+    ThemeVariant.current = .variantA
+
+    return NavigationStack {
+        MyPoolsView(appState: appState)
     }
-    .environment(AppState())
+    .environment(appState)
+    .modelContainer(
+        for: [
+            Pool.self,
+            Reading.self,
+            MutationRecord.self,
+            ChemicalLog.self,
+            PoolNote.self,
+            TreatmentMission.self,
+            TreatmentMissionEvent.self
+        ],
+        inMemory: true
+    )
+}
+
+#Preview("My Pools • Variant B") {
+    let appState = AppState()
+    appState.themeVariant = .variantB
+    ThemeVariant.current = .variantB
+
+    return NavigationStack {
+        MyPoolsView(appState: appState)
+    }
+    .environment(appState)
     .modelContainer(
         for: [
             Pool.self,

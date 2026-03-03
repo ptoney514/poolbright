@@ -172,17 +172,11 @@ struct InsightsView: View {
             Spacer(minLength: 0)
         }
         .padding(Theme.Spacing.lg)
-        .background(
-            LinearGradient(
-                colors: [Theme.Colors.midnight, Theme.Colors.blueDepth, Theme.Colors.azure],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Theme.Colors.headerGradient)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xxl, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radii.xxl, style: .continuous)
-                .stroke(Theme.Colors.glassStroke.opacity(0.8), lineWidth: 0.8)
+                .stroke(Theme.Colors.heroStroke, lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.35), radius: 18, x: 0, y: 8)
         .accessibilityElement(children: .combine)
@@ -303,17 +297,11 @@ struct InsightsView: View {
             }
         }
         .padding(Theme.Spacing.md)
-        .background(
-            LinearGradient(
-                colors: [Theme.Colors.blueDepth.opacity(0.95), Theme.Colors.poolTeal.opacity(0.92)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Theme.Colors.missionCardGradient)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radii.xl, style: .continuous)
-                .stroke(Theme.Colors.glassStroke.opacity(0.82), lineWidth: 0.8)
+                .stroke(Theme.Colors.heroStroke, lineWidth: 0.8)
         )
         .shadow(color: Theme.Colors.midnight.opacity(0.25), radius: 12, x: 0, y: 6)
     }
@@ -755,36 +743,46 @@ private struct InsightPoint: Identifiable {
 private struct WindowChip: View {
     let title: String
     let isSelected: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text(title)
             .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(isSelected ? .white : Theme.Colors.adaptiveTextSecondary(.light))
+            .foregroundStyle(isSelected ? Theme.Colors.selectedChipText : Theme.Colors.adaptiveTextSecondary(colorScheme))
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.vertical, Theme.Spacing.xs)
             .background {
                 Capsule()
-                    .fill(isSelected ? AnyShapeStyle(Theme.Colors.ctaGradient) : AnyShapeStyle(Color.white))
+                    .fill(isSelected ? AnyShapeStyle(Theme.Colors.ctaGradient) : AnyShapeStyle(Theme.Colors.chipSurface(colorScheme)))
+                    .overlay {
+                        Capsule()
+                            .stroke(Theme.Colors.chipStroke(colorScheme), lineWidth: isSelected ? 0 : 0.8)
+                    }
             }
-            .shadow(color: Theme.Colors.midnight.opacity(isSelected ? 0.22 : 0.06), radius: 8, x: 0, y: 4)
+            .shadow(color: Theme.Colors.chipShadow(isSelected: isSelected), radius: 8, x: 0, y: 4)
     }
 }
 
 private struct MetricChip: View {
     let metric: ChartMetric
     let isSelected: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text(metric.rawValue.uppercased())
             .font(.system(size: 12, weight: .semibold, design: .rounded))
-            .foregroundStyle(isSelected ? .white : Theme.Colors.adaptiveTextSecondary(.light))
+            .foregroundStyle(isSelected ? Theme.Colors.selectedChipText : Theme.Colors.adaptiveTextSecondary(colorScheme))
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.vertical, Theme.Spacing.xs)
             .background {
                 Capsule()
-                    .fill(isSelected ? AnyShapeStyle(Theme.Colors.ctaGradient) : AnyShapeStyle(Color.white))
+                    .fill(isSelected ? AnyShapeStyle(Theme.Colors.ctaGradient) : AnyShapeStyle(Theme.Colors.chipSurface(colorScheme)))
+                    .overlay {
+                        Capsule()
+                            .stroke(Theme.Colors.chipStroke(colorScheme), lineWidth: isSelected ? 0 : 0.8)
+                    }
             }
-            .shadow(color: Theme.Colors.midnight.opacity(isSelected ? 0.22 : 0.06), radius: 8, x: 0, y: 4)
+            .shadow(color: Theme.Colors.chipShadow(isSelected: isSelected), radius: 8, x: 0, y: 4)
     }
 }
 
@@ -805,11 +803,38 @@ private struct InsightPill: View {
     }
 }
 
-#Preview {
-    NavigationStack {
-        InsightsView(appState: AppState())
+#Preview("Insights • Variant A") {
+    let appState = AppState()
+    appState.themeVariant = .variantA
+    ThemeVariant.current = .variantA
+
+    return NavigationStack {
+        InsightsView(appState: appState)
     }
-    .environment(AppState())
+    .environment(appState)
+    .modelContainer(
+        for: [
+            Pool.self,
+            Reading.self,
+            MutationRecord.self,
+            ChemicalLog.self,
+            PoolNote.self,
+            TreatmentMission.self,
+            TreatmentMissionEvent.self
+        ],
+        inMemory: true
+    )
+}
+
+#Preview("Insights • Variant B") {
+    let appState = AppState()
+    appState.themeVariant = .variantB
+    ThemeVariant.current = .variantB
+
+    return NavigationStack {
+        InsightsView(appState: appState)
+    }
+    .environment(appState)
     .modelContainer(
         for: [
             Pool.self,

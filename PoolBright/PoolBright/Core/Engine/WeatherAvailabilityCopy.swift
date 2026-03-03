@@ -14,7 +14,7 @@ enum WeatherAvailabilityCopy {
     ) -> String {
         if let lastError,
            !lastError.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return lastError
+            return sanitized(lastError)
         }
 
         if !hasPool {
@@ -36,5 +36,15 @@ enum WeatherAvailabilityCopy {
         }
 
         return "Live weather is currently unavailable. Pull to refresh or try again shortly."
+    }
+
+    private static func sanitized(_ lastError: String) -> String {
+        let lower = lastError.lowercased()
+
+        if lower.contains("weatherdaemon") || lower.contains("wdsjwtauthenticator") || lower.contains("jwt") {
+            return "Live weather authentication failed for this build. Update the app from TestFlight and try again."
+        }
+
+        return lastError
     }
 }
