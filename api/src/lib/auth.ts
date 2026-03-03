@@ -1,5 +1,7 @@
 const PASSWORD_ALGORITHM = "pbkdf2_sha256";
-const PASSWORD_ITERATIONS = 180_000;
+// Cloudflare Workers WebCrypto currently rejects PBKDF2 iteration counts >100k.
+const PASSWORD_ITERATIONS = 100_000;
+const MAX_SUPPORTED_PBKDF2_ITERATIONS = 100_000;
 const PASSWORD_SALT_BYTES = 16;
 const PASSWORD_HASH_BYTES = 32;
 const RESET_TOKEN_BYTES = 32;
@@ -91,7 +93,11 @@ export async function verifyPassword(
   }
 
   const iterations = Number.parseInt(iterationText, 10);
-  if (!Number.isInteger(iterations) || iterations < 10_000) {
+  if (
+    !Number.isInteger(iterations) ||
+    iterations < 10_000 ||
+    iterations > MAX_SUPPORTED_PBKDF2_ITERATIONS
+  ) {
     return false;
   }
 

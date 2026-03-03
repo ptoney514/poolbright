@@ -75,6 +75,7 @@ final class WeatherService {
 
     var currentConditions: WeatherConditions?
     var lastError: String?
+    private(set) var lastTechnicalError: String?
     var isLoading = false
     private(set) var lastLatitude: Double?
     private(set) var lastLongitude: Double?
@@ -92,6 +93,7 @@ final class WeatherService {
     func clearCachedConditions() {
         currentConditions = nil
         lastError = nil
+        lastTechnicalError = nil
         lastLatitude = nil
         lastLongitude = nil
         latestRequestID = UUID()
@@ -125,10 +127,38 @@ final class WeatherService {
                 uvIndex: Int(weather.uvIndex.value)
             )
             lastError = nil
+            lastTechnicalError = nil
         } catch {
             guard latestRequestID == requestID else { return }
             currentConditions = nil
-            lastError = error.localizedDescription
+            lastTechnicalError = error.localizedDescription
+            lastError = userFacingError(from: error)
         }
+    }
+
+    private func userFacingError(from error: Error) -> String {
+        let nsError = error as NSError
+        let raw = nsError.localizedDescription
+        let lower = raw.lowercased()
+
+        if lower.contains("weatherdaemon") || lower.contains("wdsjwtauthenticator") || lower.contains("jwt") {
+            return "Live weather authentication failed for this build. Update the app from TestFlight and try again. If it persists, weather capability may be misconfigured."
+        }
+
+        if nsError.domain == NSURLErrorDomain {
+            if nsError.code == NSURLErrorTimedOut {
+                return "Weather service timed out. Please try again in a moment."
+            }
+
+            if nsError.code == NSURLErrorNotConnectedToInternet || nsError.code == NSURLErrorNetworkConnectionLost {
+                return "You're offline. Connect to the internet to load live weather."
+            }
+        }
+
+        if lower.contains("offline") || lower.contains("internet connection appears to be offline") {
+            return "You're offline. Connect to the internet to load live weather."
+        }
+
+        return "Live weather is currently unavailable. Please try again shortly."
     }
 }

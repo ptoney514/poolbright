@@ -71,6 +71,17 @@ final class AppState {
 
     var selectedTab: Tab = .home
     var currentPool: Pool?
+    var themeVariant: ThemeVariant {
+        get {
+            access(keyPath: \.themeVariant)
+            return ThemeVariant.current
+        }
+        set {
+            withMutation(keyPath: \.themeVariant) {
+                ThemeVariant.current = newValue
+            }
+        }
+    }
 
     var rootFlow: RootAppFlow {
         if !hasCompletedOnboarding {

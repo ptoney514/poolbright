@@ -296,7 +296,7 @@ private struct ModernTabBar: View {
                 ),
                 style: .continuous
             )
-                .fill(.ultraThinMaterial)
+                .fill(Theme.Colors.tabBarSurface(colorScheme))
                 .overlay {
                     UnevenRoundedRectangle(
                         cornerRadii: .init(
@@ -307,9 +307,9 @@ private struct ModernTabBar: View {
                         ),
                         style: .continuous
                     )
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(Theme.Colors.tabBarStroke(colorScheme), lineWidth: 0.8)
                 }
-                .shadow(color: Color.black.opacity(0.06), radius: 6, x: 0, y: -1)
+                .shadow(color: Theme.Colors.tabBarShadow(colorScheme), radius: 8, x: 0, y: -2)
         }
     }
 
@@ -319,12 +319,12 @@ private struct ModernTabBar: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.Colors.onPrimaryButton)
                 .frame(width: 48, height: 48)
                 .background(Theme.Colors.ctaGradient, in: Circle())
                 .overlay {
                     Circle()
-                        .stroke(Theme.Colors.glassStroke.opacity(0.9), lineWidth: 0.8)
+                        .stroke(Theme.Colors.tabBarStroke(colorScheme), lineWidth: 0.8)
                 }
                 .shadow(color: Theme.Colors.midnight.opacity(0.2), radius: 8, x: 0, y: 3)
                 .offset(y: -2)
@@ -378,7 +378,7 @@ private struct ModernTabBar: View {
                         .matchedGeometryEffect(id: "active-tab", in: tabIndicator)
                         .overlay {
                             RoundedRectangle(cornerRadius: Theme.Radii.lg, style: .continuous)
-                                .stroke(Theme.Colors.glassStroke.opacity(0.9), lineWidth: 0.8)
+                                .stroke(Theme.Colors.activeTabStroke(colorScheme), lineWidth: 0.8)
                         }
                 }
             }
@@ -714,9 +714,13 @@ private struct QuickActionsSheet: View {
     }
 }
 
-#Preview {
-    MainTabView()
-        .environment(AppState())
+#Preview("Tab Bar • Variant A") {
+    let appState = AppState()
+    appState.themeVariant = .variantA
+    ThemeVariant.current = .variantA
+
+    return MainTabView()
+        .environment(appState)
         .modelContainer(
             for: [
                 Pool.self,
@@ -726,6 +730,28 @@ private struct QuickActionsSheet: View {
                 PoolNote.self,
                 TreatmentMission.self,
                 TreatmentMissionEvent.self
-            ]
+            ],
+            inMemory: true
+        )
+}
+
+#Preview("Tab Bar • Variant B") {
+    let appState = AppState()
+    appState.themeVariant = .variantB
+    ThemeVariant.current = .variantB
+
+    return MainTabView()
+        .environment(appState)
+        .modelContainer(
+            for: [
+                Pool.self,
+                Reading.self,
+                MutationRecord.self,
+                ChemicalLog.self,
+                PoolNote.self,
+                TreatmentMission.self,
+                TreatmentMissionEvent.self
+            ],
+            inMemory: true
         )
 }
