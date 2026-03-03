@@ -22,6 +22,8 @@ struct MyPoolsView: View {
     @State private var restorePurchasesMessage: String?
     @State private var entitlementManager = EntitlementManager.shared
     @State private var weatherAutomationManager = WeatherAutomationManager.shared
+    @State private var syncManager = SyncManager.shared
+    @State private var networkMonitor = NetworkMonitor.shared
 
     var body: some View {
         ScrollView {
@@ -101,6 +103,7 @@ struct MyPoolsView: View {
                 }
             }
             refreshPools()
+            syncManager.refreshSyncStatus(modelContext: modelContext)
             Task {
                 await weatherAutomationManager.synchronizeAuthorizationStatus()
                 await weatherAutomationManager.refreshAll(for: pools)
@@ -113,14 +116,24 @@ struct MyPoolsView: View {
         }
         .onChange(of: scenePhase) { _, newValue in
             guard newValue == .active else { return }
+            syncManager.refreshSyncStatus(modelContext: modelContext)
             Task {
+                await syncManager.syncPendingMutations(modelContext: modelContext)
                 await weatherAutomationManager.refreshAll(for: pools)
+            }
+        }
+        .onChange(of: networkMonitor.isConnected) { _, isConnected in
+            syncManager.refreshSyncStatus(modelContext: modelContext)
+            guard isConnected else { return }
+            Task {
+                await syncManager.syncPendingMutations(modelContext: modelContext)
             }
         }
         .onChange(of: AuthManager.shared.isAuthenticated) { _, isAuthenticated in
             if isAuthenticated {
                 showingAuthSheet = false
                 refreshPools()
+                syncManager.refreshSyncStatus(modelContext: modelContext)
             }
         }
     }
@@ -271,6 +284,10 @@ struct MyPoolsView: View {
                 .padding(.horizontal, Theme.Spacing.sm)
                 .padding(.vertical, Theme.Spacing.xs)
                 .background(Theme.Colors.warning.opacity(0.12), in: Capsule())
+            }
+
+            if shouldShowSyncStatus {
+                syncStatusBanner
             }
         }
     }
@@ -441,6 +458,116 @@ struct MyPoolsView: View {
                 .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Sync Status
+
+    private var shouldShowSyncStatus: Bool {
+        guard AuthManager.shared.isAuthenticated, entitlementManager.hasAccess(to: .cloudSync) else {
+            return false
+        }
+        if syncManager.deadLetterMutationCount > 0 { return true }
+        if syncManager.pendingMutationCount > 0 { return true }
+        if syncManager.isSyncing { return true }
+        if !networkMonitor.isConnected, syncManager.pendingMutationCount > 0 { return true }
+        if syncManager.lastSyncErrorMessage != nil { return true }
+        return false
+    }
+
+    private var syncStatusBanner: some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+            Image(systemName: syncStatusIconName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(syncStatusTint)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
+                Text(syncStatusHeadline)
+                    .font(Theme.Typography.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                if let detail = syncStatusDetail {
+                    Text(detail)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if let actionLabel = syncStatusActionLabel {
+                Button(actionLabel) {
+                    Task {
+                        if syncManager.deadLetterMutationCount > 0 {
+                            await syncManager.retryDeadLetterMutations(modelContext: modelContext)
+                        } else {
+                            await syncManager.syncPendingMutations(modelContext: modelContext)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(Theme.Typography.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(syncStatusTint)
+                .disabled(!networkMonitor.isConnected || syncManager.isSyncing)
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(syncStatusTint.opacity(0.12), in: RoundedRectangle(cornerRadius: Theme.Radii.sm, style: .continuous))
+    }
+
+    private var syncStatusHeadline: String {
+        if syncManager.deadLetterMutationCount > 0 {
+            return "\(syncManager.deadLetterMutationCount) update\(syncManager.deadLetterMutationCount == 1 ? "" : "s") need attention"
+        }
+        if !networkMonitor.isConnected, syncManager.pendingMutationCount > 0 {
+            return "Offline. \(syncManager.pendingMutationCount) update\(syncManager.pendingMutationCount == 1 ? "" : "s") queued"
+        }
+        if syncManager.isSyncing {
+            let activeCount = max(syncManager.pendingMutationCount, 1)
+            return "Syncing \(activeCount) queued update\(activeCount == 1 ? "" : "s")"
+        }
+        if let nextRetryDate = syncManager.nextRetryDate, syncManager.pendingMutationCount > 0 {
+            let retryTime = nextRetryDate.formatted(date: .omitted, time: .shortened)
+            return "Retrying \(syncManager.pendingMutationCount) update\(syncManager.pendingMutationCount == 1 ? "" : "s") at \(retryTime)"
+        }
+        return "\(syncManager.pendingMutationCount) update\(syncManager.pendingMutationCount == 1 ? "" : "s") queued for sync"
+    }
+
+    private var syncStatusDetail: String? {
+        if let lastSyncErrorMessage = syncManager.lastSyncErrorMessage,
+           !lastSyncErrorMessage.isEmpty {
+            return lastSyncErrorMessage
+        }
+        if let lastSyncDate = syncManager.lastSyncDate {
+            return "Last sync \(lastSyncDate.formatted(date: .omitted, time: .shortened))"
+        }
+        return nil
+    }
+
+    private var syncStatusActionLabel: String? {
+        if syncManager.deadLetterMutationCount > 0 {
+            return "Retry Failed"
+        }
+        if syncManager.pendingMutationCount > 0 {
+            return "Sync Now"
+        }
+        return nil
+    }
+
+    private var syncStatusIconName: String {
+        if syncManager.deadLetterMutationCount > 0 { return "exclamationmark.triangle.fill" }
+        if !networkMonitor.isConnected, syncManager.pendingMutationCount > 0 { return "wifi.slash" }
+        if syncManager.isSyncing { return "arrow.triangle.2.circlepath" }
+        return "arrow.triangle.2.circlepath.circle.fill"
+    }
+
+    private var syncStatusTint: Color {
+        if syncManager.deadLetterMutationCount > 0 { return Theme.Colors.warning }
+        if !networkMonitor.isConnected, syncManager.pendingMutationCount > 0 { return Theme.Colors.warning }
+        return Theme.Colors.poolTeal
     }
 
     // MARK: - Weather Automation
@@ -693,6 +820,7 @@ struct MyPoolsView: View {
         let allPools = (try? modelContext.fetch(descriptor)) ?? []
         pools = allPools.filter { $0.userId == userId }
         ensureActivePoolSelection()
+        syncManager.refreshSyncStatus(modelContext: modelContext)
 
         Task {
             await weatherAutomationManager.refreshAll(for: pools)
@@ -723,6 +851,7 @@ struct MyPoolsView: View {
         }
 
         try? modelContext.save()
+        syncManager.refreshSyncStatus(modelContext: modelContext)
 
         // Clear widget data
         WidgetDataManager.clear()
@@ -760,6 +889,7 @@ struct MyPoolsView: View {
                     for mutation in mutations { modelContext.delete(mutation) }
                 }
                 try? modelContext.save()
+                syncManager.refreshSyncStatus(modelContext: modelContext)
                 WidgetDataManager.clear()
 
                 appState.currentPool = nil
