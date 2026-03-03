@@ -18,6 +18,7 @@ enum AnalyticsEvent: String {
     case poolDeleted = "pool_deleted"
     case readingLogged = "reading_logged"
     case syncMutationFailed = "sync_mutation_failed"
+    case syncMutationDeadLettered = "sync_mutation_dead_lettered"
     case clientError = "client_error"
 }
 

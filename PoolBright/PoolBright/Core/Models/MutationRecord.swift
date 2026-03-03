@@ -12,6 +12,10 @@ final class MutationRecord {
     var createdAt: Date
     var syncedAt: Date?
     var retryCount: Int
+    var lastAttemptAt: Date?
+    var nextRetryAt: Date?
+    var lastErrorMessage: String?
+    var deadLetteredAt: Date?
 
     init(
         entityType: String,
@@ -27,5 +31,13 @@ final class MutationRecord {
         self.createdAt = Date()
         self.syncedAt = nil
         self.retryCount = 0
+        self.lastAttemptAt = nil
+        self.nextRetryAt = nil
+        self.lastErrorMessage = nil
+        self.deadLetteredAt = nil
+    }
+
+    var isDeadLetter: Bool {
+        deadLetteredAt != nil || syncedAt == Date.distantPast
     }
 }

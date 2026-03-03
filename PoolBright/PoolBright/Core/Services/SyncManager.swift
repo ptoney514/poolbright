@@ -8,10 +8,17 @@ final class SyncManager {
 
     var isSyncing = false
     var lastSyncDate: Date?
+    var pendingMutationCount = 0
+    var deadLetterMutationCount = 0
+    var nextRetryDate: Date?
+    var lastSyncErrorMessage: String?
 
     private let apiClient: any CloudSyncAPI
     private let networkMonitor: NetworkMonitor
     private let autoSyncOnQueue: Bool
+    private let maxRetryCount = 5
+    private let baseRetryDelay: TimeInterval = 2
+    private let maxRetryDelay: TimeInterval = 5 * 60
 
     init(
         apiClient: any CloudSyncAPI = APIClient.shared,
@@ -23,16 +30,55 @@ final class SyncManager {
         self.autoSyncOnQueue = autoSyncOnQueue
     }
 
+    func refreshSyncStatus(modelContext: ModelContext) {
+        let descriptor = FetchDescriptor<MutationRecord>(
+            sortBy: [SortDescriptor(\.createdAt, order: .forward)]
+        )
+        guard let mutations = try? modelContext.fetch(descriptor) else {
+            pendingMutationCount = 0
+            deadLetterMutationCount = 0
+            nextRetryDate = nil
+            return
+        }
+
+        migrateLegacyDeadLetterMutationsIfNeeded(mutations, modelContext: modelContext)
+
+        let now = Date()
+        let deadLetters = mutations.filter(\.isDeadLetter)
+        let pending = mutations.filter { $0.syncedAt == nil && !$0.isDeadLetter }
+        let pendingRetryDates = pending.compactMap(\.nextRetryAt).filter { $0 > now }
+
+        pendingMutationCount = pending.count
+        deadLetterMutationCount = deadLetters.count
+        nextRetryDate = pendingRetryDates.min()
+
+        let latestError = (
+            mutations
+                .filter { $0.syncedAt == nil || $0.isDeadLetter }
+                .max(by: { ($0.lastAttemptAt ?? $0.createdAt) < ($1.lastAttemptAt ?? $1.createdAt) })
+        )?.lastErrorMessage
+
+        if let latestError, !latestError.isEmpty {
+            lastSyncErrorMessage = latestError
+        } else if pendingMutationCount == 0, deadLetterMutationCount == 0 {
+            lastSyncErrorMessage = nil
+        }
+    }
+
     /// Process all pending mutations in the queue
     func syncPendingMutations(modelContext: ModelContext) async {
+        refreshSyncStatus(modelContext: modelContext)
         guard networkMonitor.isConnected else { return }
         guard !isSyncing else { return }
 
         isSyncing = true
-        defer { isSyncing = false }
+        defer {
+            isSyncing = false
+            refreshSyncStatus(modelContext: modelContext)
+        }
 
         let descriptor = FetchDescriptor<MutationRecord>(
-            predicate: #Predicate { $0.syncedAt == nil },
+            predicate: #Predicate { $0.syncedAt == nil && $0.deadLetteredAt == nil },
             sortBy: [SortDescriptor(\.createdAt, order: .forward)]
         )
 
@@ -40,34 +86,21 @@ final class SyncManager {
             return
         }
 
+        let now = Date()
         for mutation in pending {
+            if let nextRetryAt = mutation.nextRetryAt, nextRetryAt > now {
+                continue
+            }
+
+            mutation.lastAttemptAt = Date()
             do {
                 try await processMutation(mutation, modelContext: modelContext)
                 mutation.syncedAt = Date()
+                mutation.lastErrorMessage = nil
+                mutation.nextRetryAt = nil
+                mutation.deadLetteredAt = nil
             } catch {
-                mutation.retryCount += 1
-                ObservabilityService.shared.track(
-                    AnalyticsEvent.syncMutationFailed,
-                    properties: [
-                        "entity_type": mutation.entityType,
-                        "operation": mutation.operation,
-                        "retry_count": String(mutation.retryCount)
-                    ]
-                )
-                ObservabilityService.shared.capture(
-                    error: error,
-                    level: .warning,
-                    context: [
-                        "scope": "sync_mutation",
-                        "entity_type": mutation.entityType,
-                        "operation": mutation.operation,
-                        "retry_count": String(mutation.retryCount)
-                    ]
-                )
-                if mutation.retryCount >= 5 {
-                    // Give up after 5 retries — mark as failed by setting a very old sync date
-                    mutation.syncedAt = Date.distantPast
-                }
+                handleSyncFailure(for: mutation, error: error)
             }
         }
 
@@ -96,6 +129,7 @@ final class SyncManager {
         )
         modelContext.insert(record)
         try? modelContext.save()
+        refreshSyncStatus(modelContext: modelContext)
 
         if autoSyncOnQueue {
             // Try to sync immediately if online
@@ -103,6 +137,35 @@ final class SyncManager {
                 await syncPendingMutations(modelContext: modelContext)
             }
         }
+    }
+
+    func retryDeadLetterMutations(modelContext: ModelContext) async {
+        let descriptor = FetchDescriptor<MutationRecord>(
+            sortBy: [SortDescriptor(\.createdAt, order: .forward)]
+        )
+        guard let mutations = try? modelContext.fetch(descriptor) else { return }
+
+        var recoveredCount = 0
+        for mutation in mutations where mutation.isDeadLetter {
+            mutation.syncedAt = nil
+            mutation.deadLetteredAt = nil
+            mutation.retryCount = 0
+            mutation.lastErrorMessage = nil
+            mutation.nextRetryAt = nil
+            mutation.lastAttemptAt = nil
+            recoveredCount += 1
+        }
+
+        if recoveredCount > 0 {
+            try? modelContext.save()
+            ObservabilityService.shared.track(
+                "sync_dead_letter_retry_requested",
+                properties: ["mutation_count": String(recoveredCount)]
+            )
+        }
+
+        refreshSyncStatus(modelContext: modelContext)
+        await syncPendingMutations(modelContext: modelContext)
     }
 
     private func processMutation(_ mutation: MutationRecord, modelContext: ModelContext) async throws {
@@ -155,6 +218,130 @@ final class SyncManager {
         }
 
         try? modelContext.save()
+    }
+
+    private func handleSyncFailure(for mutation: MutationRecord, error: Error) {
+        mutation.retryCount += 1
+        mutation.lastErrorMessage = errorMessage(from: error)
+
+        let retryable = isRetryable(error)
+
+        ObservabilityService.shared.track(
+            AnalyticsEvent.syncMutationFailed,
+            properties: [
+                "entity_type": mutation.entityType,
+                "operation": mutation.operation,
+                "retry_count": String(mutation.retryCount),
+                "retryable": retryable ? "true" : "false"
+            ]
+        )
+        ObservabilityService.shared.capture(
+            error: error,
+            level: .warning,
+            context: [
+                "scope": "sync_mutation",
+                "entity_type": mutation.entityType,
+                "operation": mutation.operation,
+                "retry_count": String(mutation.retryCount),
+                "retryable": retryable ? "true" : "false"
+            ]
+        )
+
+        if !retryable || mutation.retryCount >= maxRetryCount {
+            markDeadLetter(mutation, error: error, retryable: retryable)
+            return
+        }
+
+        mutation.nextRetryAt = Date().addingTimeInterval(backoffDelay(forRetryCount: mutation.retryCount))
+    }
+
+    private func markDeadLetter(_ mutation: MutationRecord, error: Error, retryable: Bool) {
+        mutation.syncedAt = nil
+        mutation.nextRetryAt = nil
+        mutation.deadLetteredAt = Date()
+
+        ObservabilityService.shared.track(
+            AnalyticsEvent.syncMutationDeadLettered,
+            properties: [
+                "entity_type": mutation.entityType,
+                "operation": mutation.operation,
+                "retry_count": String(mutation.retryCount),
+                "retryable": retryable ? "true" : "false"
+            ]
+        )
+        ObservabilityService.shared.capture(
+            error: error,
+            level: .warning,
+            context: [
+                "scope": "sync_dead_letter",
+                "entity_type": mutation.entityType,
+                "operation": mutation.operation,
+                "retry_count": String(mutation.retryCount),
+                "retryable": retryable ? "true" : "false"
+            ]
+        )
+    }
+
+    private func backoffDelay(forRetryCount retryCount: Int) -> TimeInterval {
+        let exponent = max(0, retryCount - 1)
+        let delay = baseRetryDelay * pow(2, Double(exponent))
+        return min(maxRetryDelay, delay)
+    }
+
+    private func isRetryable(_ error: Error) -> Bool {
+        if let apiError = error as? APIClient.APIError {
+            switch apiError {
+            case .networkError:
+                return true
+            case .serverError(let code, _):
+                return code == 408 || code == 429 || (500...599).contains(code)
+            case .invalidURL, .decodingError, .unauthorized:
+                return false
+            }
+        }
+
+        if error is DecodingError {
+            return false
+        }
+
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .timedOut, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                return true
+            default:
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private func errorMessage(from error: Error) -> String {
+        if let apiError = error as? APIClient.APIError {
+            switch apiError {
+            case .serverError(_, let message):
+                return message
+            default:
+                return apiError.errorDescription ?? String(describing: apiError)
+            }
+        }
+        return error.localizedDescription
+    }
+
+    private func migrateLegacyDeadLetterMutationsIfNeeded(
+        _ mutations: [MutationRecord],
+        modelContext: ModelContext
+    ) {
+        var didChange = false
+        for mutation in mutations where mutation.deadLetteredAt == nil && mutation.syncedAt == Date.distantPast {
+            mutation.syncedAt = nil
+            mutation.deadLetteredAt = mutation.lastAttemptAt ?? mutation.createdAt
+            didChange = true
+        }
+
+        if didChange {
+            try? modelContext.save()
+        }
     }
 }
 

@@ -48,6 +48,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: networkMonitor.isConnected) { _, isConnected in
+            SyncManager.shared.refreshSyncStatus(modelContext: modelContext)
             guard isConnected else { return }
             Task {
                 await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
@@ -55,6 +56,7 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            SyncManager.shared.refreshSyncStatus(modelContext: modelContext)
             Task {
                 await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
             }
@@ -64,6 +66,7 @@ struct ContentView: View {
                 userId: AuthManager.shared.currentUserId,
                 isGuest: AuthManager.shared.isGuestMode
             )
+            SyncManager.shared.refreshSyncStatus(modelContext: modelContext)
             Task {
                 await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
                 await CloudHydrationService.shared.hydrateIfNeeded(
