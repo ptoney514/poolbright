@@ -10,6 +10,9 @@ RESET_PASSWORD_URL_BASE = "poolbright://reset-password?token={token}"
 APP_ENV = "production"
 CORS_ALLOWED_ORIGINS = ""
 APPLE_BUNDLE_ID = "com.poolbright.app"
+MANUAL_COMP_REDEEM_REASON = "Tester invite access"
+# Optional: set `MANUAL_COMP_REDEEM_CODE` with `wrangler secret put MANUAL_COMP_REDEEM_CODE`.
+# If unset, the API accepts the default tester invite code: 424242
 # Non-secret observability defaults for production runtime.
 OBS_ENABLED = "true"
 OBS_ALERT_MIN_STATUS = "500"

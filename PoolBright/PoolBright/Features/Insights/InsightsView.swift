@@ -462,6 +462,13 @@ struct InsightsView: View {
                 Text(weatherUnavailableMessage)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                if let weatherDiagnosticDetails {
+                    Text(weatherDiagnosticDetails)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(Theme.Spacing.md)
@@ -585,6 +592,10 @@ struct InsightsView: View {
             hasCoordinates: hasCoordinates,
             lastError: weatherService.lastError
         )
+    }
+
+    private var weatherDiagnosticDetails: String? {
+        weatherService.diagnosticDetailsForDisplay
     }
 
     private func refreshWeather(for pool: Pool?) {

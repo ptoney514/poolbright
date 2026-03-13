@@ -340,6 +340,13 @@ struct HomeView: View {
                 Text(weatherUnavailableMessage)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(.white.opacity(0.9))
+
+                if let weatherDiagnosticDetails {
+                    Text(weatherDiagnosticDetails)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(Theme.Spacing.lg)
@@ -380,6 +387,10 @@ struct HomeView: View {
             hasCoordinates: hasCoordinates,
             lastError: weatherService.lastError
         )
+    }
+
+    private var weatherDiagnosticDetails: String? {
+        weatherService.diagnosticDetailsForDisplay
     }
 
     private func refreshWeather(for pool: Pool?) {

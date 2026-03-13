@@ -175,6 +175,16 @@ actor APIClient {
         try await get("/auth/entitlements", as: APIEntitlementsResponse.self)
     }
 
+    func redeemInviteCode(code: String) async throws -> APIEntitlementsResponse {
+        let request = RedeemCodeRequest(code: code)
+        return try await post(
+            "/auth/redeem-code",
+            body: request,
+            as: APIEntitlementsResponse.self,
+            includeAuthToken: true
+        )
+    }
+
     func updateProfile(displayName: String) async throws -> APIUser {
         let request = UpdateProfileRequest(displayName: displayName)
         return try await patch(
@@ -667,6 +677,10 @@ struct RefreshTokenRequest: Encodable {
 
 struct ReceiptSyncRequest: Encodable {
     let receiptData: String
+}
+
+struct RedeemCodeRequest: Encodable {
+    let code: String
 }
 
 struct UpdateProfileRequest: Encodable {

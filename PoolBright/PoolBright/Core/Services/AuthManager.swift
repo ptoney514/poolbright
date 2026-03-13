@@ -230,6 +230,40 @@ final class AuthManager {
         }
     }
 
+    func redeemInviteCode(_ code: String) async throws {
+        guard isAuthenticated, !isGuestMode else {
+            let error = InviteCodeError.requiresAuthenticatedAccount
+            setError(error)
+            throw error
+        }
+
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            let error = InviteCodeError.invalidCode
+            setError(error)
+            throw error
+        }
+
+        isLoading = true
+        authError = nil
+        defer { isLoading = false }
+
+        do {
+            let entitlements = try await apiClient.redeemInviteCode(code: trimmed)
+            setManualCompEntitlement(
+                isEnabled: entitlements.manualComp,
+                reason: entitlements.manualCompReason,
+                expiresAt: entitlements.manualCompExpiresAt
+            )
+            authError = nil
+            ObservabilityService.shared.track("invite_code_redeemed")
+            await EntitlementManager.shared.refreshEntitlements()
+        } catch {
+            setError(error)
+            throw error
+        }
+    }
+
     func signOut() {
         clearError()
         ObservabilityService.shared.track(AnalyticsEvent.authSignOut)
@@ -466,6 +500,20 @@ private extension AuthManager {
                 return "Sign in to edit your profile."
             case .invalidDisplayName:
                 return "Display name must be at least 2 characters."
+            }
+        }
+    }
+
+    enum InviteCodeError: LocalizedError {
+        case requiresAuthenticatedAccount
+        case invalidCode
+
+        var errorDescription: String? {
+            switch self {
+            case .requiresAuthenticatedAccount:
+                return "Sign in to redeem invite access."
+            case .invalidCode:
+                return "Enter your invite code."
             }
         }
     }

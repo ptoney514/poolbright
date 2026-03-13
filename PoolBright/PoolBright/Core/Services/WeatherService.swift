@@ -85,6 +85,18 @@ final class WeatherService {
 
     init() {}
 
+    var diagnosticDetailsForDisplay: String? {
+        guard let lastTechnicalError = sanitizedTechnicalError(lastTechnicalError) else {
+            return nil
+        }
+
+        if shouldSurfaceTechnicalDetails(userFacingError: lastError, technicalError: lastTechnicalError) {
+            return "Details: \(lastTechnicalError)"
+        }
+
+        return nil
+    }
+
     func liveConditions(for latitude: Double, longitude: Double) -> WeatherConditions? {
         guard isCurrentData(for: latitude, longitude: longitude) else { return nil }
         return currentConditions
@@ -131,8 +143,26 @@ final class WeatherService {
         } catch {
             guard latestRequestID == requestID else { return }
             currentConditions = nil
-            lastTechnicalError = error.localizedDescription
-            lastError = userFacingError(from: error)
+            let technicalError = technicalDetails(from: error)
+            let userFacingError = userFacingError(from: error)
+            lastTechnicalError = technicalError
+            lastError = userFacingError
+
+            let nsError = error as NSError
+            ObservabilityService.shared.capture(
+                message: technicalError,
+                level: .warning,
+                context: [
+                    "scope": "weatherkit_fetch",
+                    "error_domain": nsError.domain,
+                    "error_code": String(nsError.code),
+                    "user_facing_error": userFacingError,
+                    "bundle_identifier": Bundle.main.bundleIdentifier ?? "unknown",
+                    "embedded_profile": embeddedProvisioningProfileStatus,
+                    "receipt_status": appStoreReceiptStatus
+                ],
+                errorType: String(reflecting: type(of: error))
+            )
         }
     }
 
@@ -160,5 +190,92 @@ final class WeatherService {
         }
 
         return "Live weather is currently unavailable. Please try again shortly."
+    }
+
+    private func technicalDetails(from error: Error) -> String {
+        let nsError = error as NSError
+        let description = sanitizedTechnicalError(nsError.localizedDescription) ?? "Unknown WeatherKit error"
+        let enrichedDescription: String
+
+        if isWeatherAuthenticationFailure(description) {
+            var diagnostics = [description]
+
+            if let bundleIdentifier = Bundle.main.bundleIdentifier, !bundleIdentifier.isEmpty {
+                diagnostics.append("Bundle: \(bundleIdentifier)")
+            }
+
+            let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown"
+            diagnostics.append("Version: \(version) (\(build))")
+
+            enrichedDescription = diagnostics.joined(separator: " | ")
+        } else {
+            enrichedDescription = description
+        }
+
+        if nsError.domain.isEmpty {
+            return enrichedDescription
+        }
+
+        return "\(nsError.domain) (\(nsError.code)): \(enrichedDescription)"
+    }
+
+    private func sanitizedTechnicalError(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return trimmed.replacingOccurrences(of: "\n", with: " ")
+    }
+
+    private func shouldSurfaceTechnicalDetails(userFacingError: String?, technicalError: String) -> Bool {
+        let environment = (Bundle.main.object(forInfoDictionaryKey: "OBS_ENVIRONMENT") as? String ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+
+        if environment == "debug" || environment == "staging" || environment == "internal" {
+            return true
+        }
+
+        let lowerTechnical = technicalError.lowercased()
+        if lowerTechnical.contains("weatherdaemon")
+            || lowerTechnical.contains("wdsjwtauthenticator")
+            || lowerTechnical.contains("jwt")
+            || lowerTechnical.contains("auth")
+            || lowerTechnical.contains("capability")
+            || lowerTechnical.contains("entitlement")
+            || lowerTechnical.contains("provision") {
+            return true
+        }
+
+        let lowerUserFacing = userFacingError?.lowercased() ?? ""
+        return lowerUserFacing.contains("authentication failed")
+    }
+
+    private func isWeatherAuthenticationFailure(_ value: String) -> Bool {
+        let lower = value.lowercased()
+        return lower.contains("weatherdaemon")
+            || lower.contains("wdsjwtauthenticator")
+            || lower.contains("jwt")
+    }
+
+    private var embeddedProvisioningProfileStatus: String {
+        Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") == nil ? "absent" : "present"
+    }
+
+    private var appStoreReceiptStatus: String {
+        guard let receiptURL = Bundle.main.appStoreReceiptURL else {
+            return "missing"
+        }
+
+        guard FileManager.default.fileExists(atPath: receiptURL.path) else {
+            return "missing"
+        }
+
+        let lastPathComponent = receiptURL.lastPathComponent.lowercased()
+        if lastPathComponent.contains("sandboxreceipt") {
+            return "sandbox"
+        }
+
+        return "production"
     }
 }

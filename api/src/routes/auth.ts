@@ -31,6 +31,8 @@ const appleJWKS = createRemoteJWKSet(APPLE_JWKS_URI);
 const APPLE_VERIFY_RECEIPT_PROD_URL = "https://buy.itunes.apple.com/verifyReceipt";
 const APPLE_VERIFY_RECEIPT_SANDBOX_URL = "https://sandbox.itunes.apple.com/verifyReceipt";
 const PRO_PRODUCT_IDS = new Set(["com.poolbright.pro.monthly", "com.poolbright.pro.yearly"]);
+const DEFAULT_MANUAL_COMP_REDEEM_CODE = "424242";
+const DEFAULT_MANUAL_COMP_REDEEM_REASON = "Tester invite access";
 
 const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const SIGNUP_RATE_LIMIT = 8;
@@ -40,6 +42,7 @@ const FORGOT_PASSWORD_RATE_LIMIT = 5;
 const RESET_PASSWORD_RATE_LIMIT = 10;
 const REFRESH_RATE_LIMIT = 30;
 const RECEIPT_SYNC_RATE_LIMIT = 20;
+const REDEEM_CODE_RATE_LIMIT = 10;
 const PROFILE_UPDATE_RATE_LIMIT = 20;
 const RATE_LIMIT_STORE_SOFT_MAX = 5000;
 
@@ -55,6 +58,8 @@ type Env = {
     RESET_PASSWORD_URL_BASE: string;
     APPLE_SHARED_SECRET?: string;
     APPLE_BUNDLE_ID?: string;
+    MANUAL_COMP_REDEEM_CODE?: string;
+    MANUAL_COMP_REDEEM_REASON?: string;
   };
   Variables: {
     userId: string;
@@ -175,6 +180,10 @@ function readTrimmedString(
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeRedeemCode(code: string): string {
+  return code.replace(/[\s-]/g, "").toUpperCase();
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -932,6 +941,75 @@ auth.get("/entitlements", authMiddleware, async (c) => {
   }
 
   return c.json(buildEntitlementsPayload(user));
+});
+
+auth.post("/redeem-code", authMiddleware, async (c) => {
+  const rateLimitResponse = applyRateLimit(c, "redeem-code", REDEEM_CODE_RATE_LIMIT);
+  if (rateLimitResponse) {
+    return rateLimitResponse;
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json<Record<string, unknown>>();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
+
+  const code = readTrimmedString(body, "code", "redeem_code");
+  if (!code) {
+    return c.json({ error: "Code is required" }, 400);
+  }
+
+  const expectedCode = normalizeRedeemCode(
+    c.env.MANUAL_COMP_REDEEM_CODE ?? DEFAULT_MANUAL_COMP_REDEEM_CODE
+  );
+  if (normalizeRedeemCode(code) !== expectedCode) {
+    return c.json({ error: "Invalid invite code" }, 400);
+  }
+
+  const userId = c.get("userId");
+  const db = createDb(c.env.DATABASE_URL);
+  const now = new Date();
+
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!user) {
+    return c.json({ error: "Account not found" }, 404);
+  }
+
+  const entitlements = resolveEffectiveEntitlements(user, now);
+  if (entitlements.manualComp) {
+    return c.json({
+      message: "Invite access is already active on this account.",
+      ...buildEntitlementsPayload(user),
+    });
+  }
+
+  const reason = c.env.MANUAL_COMP_REDEEM_REASON?.trim() || DEFAULT_MANUAL_COMP_REDEEM_REASON;
+  const [updatedUser] = await db
+    .update(users)
+    .set({
+      manualComp: true,
+      manualCompReason: reason,
+      manualCompExpiresAt: null,
+      updatedAt: now,
+    })
+    .where(eq(users.id, userId))
+    .returning();
+
+  if (!updatedUser) {
+    return c.json({ error: "Account not found" }, 404);
+  }
+
+  return c.json({
+    message: "Invite access redeemed. Complimentary Pro is now active.",
+    ...buildEntitlementsPayload(updatedUser),
+  });
 });
 
 auth.patch("/profile", authMiddleware, async (c) => {
