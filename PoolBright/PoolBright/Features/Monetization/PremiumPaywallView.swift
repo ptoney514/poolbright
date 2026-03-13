@@ -42,8 +42,13 @@ struct PremiumPaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var isInviteCodeFocused: Bool
+    @State private var authManager = AuthManager.shared
     @State private var entitlementManager = EntitlementManager.shared
 
+    @State private var inviteCodeDraft = ""
+    @State private var isPresentingOfferCodeRedemption = false
+    @State private var isRedeemingInviteCode = false
     @State private var isRestoring = false
     @State private var purchaseStateMessage: String?
 
@@ -66,6 +71,10 @@ struct PremiumPaywallView: View {
                 .padding(.bottom, Theme.Spacing.xxl)
             }
             .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
+            .offerCodeRedemption(
+                isPresented: $isPresentingOfferCodeRedemption,
+                onCompletion: handleOfferCodeRedemption
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -81,7 +90,7 @@ struct PremiumPaywallView: View {
                 await entitlementManager.refreshEntitlements()
             }
             .alert(
-                "Subscription Update",
+                "Access Update",
                 isPresented: Binding(
                     get: { purchaseStateMessage != nil },
                     set: { if !$0 { purchaseStateMessage = nil } }
@@ -241,6 +250,10 @@ struct PremiumPaywallView: View {
 
     private var utilityActions: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            if !entitlementManager.hasProAccess {
+                inviteCodeCard
+            }
+
             Button {
                 Task {
                     await restorePurchases()
@@ -269,7 +282,7 @@ struct PremiumPaywallView: View {
             } label: {
                 HStack {
                     Image(systemName: "ticket.fill")
-                    Text("Redeem Offer Code")
+                    Text("Redeem Apple Offer Code")
                         .fontWeight(.semibold)
                     Spacer()
                 }
@@ -299,6 +312,66 @@ struct PremiumPaywallView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private var inviteCodeCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Label("Tester / Support Invite", systemImage: "gift.fill")
+                .font(Theme.Typography.subheadline)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+            if authManager.isAuthenticated && !authManager.isGuestMode {
+                Text("Enter your invite code to unlock complimentary Pro on this account.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                TextField("Invite code", text: $inviteCodeDraft)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .keyboardType(.numberPad)
+                    .focused($isInviteCodeFocused)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.vertical, Theme.Spacing.sm)
+                    .background(
+                        Theme.Colors.adaptiveBackground(colorScheme),
+                        in: RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous)
+                    )
+
+                Button {
+                    Task {
+                        await redeemInviteCode()
+                    }
+                } label: {
+                    HStack {
+                        if isRedeemingInviteCode {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "gift.circle.fill")
+                        }
+                        Text(isRedeemingInviteCode ? "Redeeming..." : "Redeem Invite Code")
+                            .fontWeight(.semibold)
+                        Spacer()
+                    }
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(.white)
+                    .padding(Theme.Spacing.md)
+                    .background(
+                        Theme.Colors.ctaGradient,
+                        in: RoundedRectangle(cornerRadius: Theme.Radii.md, style: .continuous)
+                    )
+                }
+                .buttonStyle(.plain)
+                .disabled(!canRedeemInviteCode)
+                .opacity(canRedeemInviteCode ? 1 : 0.6)
+            } else {
+                Text("Sign in to a PoolBright account first, then enter your invite code here.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .adaptiveCardStyle(colorScheme)
     }
 
     private var legalLinks: some View {
@@ -420,12 +493,55 @@ struct PremiumPaywallView: View {
     }
 
     private func redeemOfferCode() {
-        SKPaymentQueue.default().presentCodeRedemptionSheet()
+        isPresentingOfferCodeRedemption = true
+    }
+
+    private var canRedeemInviteCode: Bool {
+        authManager.isAuthenticated &&
+        !authManager.isGuestMode &&
+        !inviteCodeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !isRedeemingInviteCode
+    }
+
+    @MainActor
+    private func redeemInviteCode() async {
+        guard canRedeemInviteCode else {
+            purchaseStateMessage = "Sign in and enter your invite code to unlock complimentary Pro."
+            return
+        }
+
+        let code = inviteCodeDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        isRedeemingInviteCode = true
+        defer { isRedeemingInviteCode = false }
+
+        do {
+            try await authManager.redeemInviteCode(code)
+            HapticManager.notification(.success)
+            inviteCodeDraft = ""
+            isInviteCodeFocused = false
+            purchaseStateMessage = "Complimentary Pro is now active on this account."
+        } catch {
+            HapticManager.notification(.error)
+            purchaseStateMessage = AuthManager.shared.authError ?? error.localizedDescription
+        }
     }
 
     private func openPolicy(path: String) {
         guard let url = URL(string: "https://poolbright.app/\(path)") else { return }
         openURL(url)
+    }
+
+    @MainActor
+    private func handleOfferCodeRedemption(_ result: Result<Void, Error>) {
+        switch result {
+        case .success:
+            purchaseStateMessage = "Offer code sheet closed. We'll unlock Pro as soon as Apple confirms the redemption."
+            Task {
+                await entitlementManager.refreshEntitlements()
+            }
+        case .failure(let error):
+            purchaseStateMessage = error.localizedDescription
+        }
     }
 
     private var proStatusLabel: String {

@@ -29,6 +29,12 @@ npm install
 npm run dev
 ```
 
+### Tester Invite Code
+- The API now supports a complimentary-access redeem endpoint for support/tester use.
+- Default shared code: `424242`
+- To override it in Cloudflare, run `wrangler secret put MANUAL_COMP_REDEEM_CODE` from `/api`.
+- Optional reason label: set `MANUAL_COMP_REDEEM_REASON` in `api/wrangler.toml`.
+
 ## Phase 3: AI Layer
 - [ ] Server-side rules engine
 - [ ] LLM integration with system prompt
