@@ -23,6 +23,9 @@ final class Reading {
     var userFeedback: String?
     var createdAt: Date
     var serverId: String?
+    var cc: Double?
+    var readinessScore: Int?
+    var weatherSnapshotJSON: String?
 
     init(
         id: UUID = UUID(),
@@ -71,6 +74,22 @@ final class Reading {
                 return
             }
             dosageOutputJSON = String(data: data, encoding: .utf8)
+        }
+    }
+
+    var weatherSnapshot: WeatherSnapshot? {
+        get {
+            guard let json = weatherSnapshotJSON,
+                  let data = json.data(using: .utf8) else { return nil }
+            return try? JSONDecoder().decode(WeatherSnapshot.self, from: data)
+        }
+        set {
+            guard let value = newValue,
+                  let data = try? JSONEncoder().encode(value) else {
+                weatherSnapshotJSON = nil
+                return
+            }
+            weatherSnapshotJSON = String(data: data, encoding: .utf8)
         }
     }
 

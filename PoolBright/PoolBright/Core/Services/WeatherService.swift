@@ -7,6 +7,36 @@ struct WeatherConditions {
     let humidity: Double
     let condition: WeatherConditionType
     let uvIndex: Int
+    let windSpeed: Double?
+    let precipitationLast24Hours: Double?
+
+    init(
+        tempF: Double,
+        humidity: Double,
+        condition: WeatherConditionType,
+        uvIndex: Int,
+        windSpeed: Double? = nil,
+        precipitationLast24Hours: Double? = nil
+    ) {
+        self.tempF = tempF
+        self.humidity = humidity
+        self.condition = condition
+        self.uvIndex = uvIndex
+        self.windSpeed = windSpeed
+        self.precipitationLast24Hours = precipitationLast24Hours
+    }
+
+    /// Convert to a WeatherSnapshot for storage with readings
+    func toWeatherSnapshot() -> WeatherSnapshot {
+        WeatherSnapshot(
+            uvIndex: uvIndex,
+            tempF: tempF,
+            humidity: humidity,
+            windSpeed: windSpeed,
+            rainLast7Days: nil,
+            capturedAt: Date()
+        )
+    }
 }
 
 enum WeatherConditionType {
@@ -136,7 +166,8 @@ final class WeatherService {
                 tempF: weather.temperature.converted(to: .fahrenheit).value,
                 humidity: weather.humidity * 100,
                 condition: WeatherConditionType(from: weather.condition),
-                uvIndex: Int(weather.uvIndex.value)
+                uvIndex: Int(weather.uvIndex.value),
+                windSpeed: weather.wind.speed.converted(to: .milesPerHour).value
             )
             lastError = nil
             lastTechnicalError = nil

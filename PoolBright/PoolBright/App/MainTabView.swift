@@ -18,6 +18,7 @@ struct MainTabView: View {
     @State private var quickActionModal: QuickActionModal?
     @State private var showingPaywall = false
     @State private var entitlementManager = EntitlementManager.shared
+    @State private var homePath = NavigationPath()
 
     var body: some View {
         @Bindable var appState = appState
@@ -25,9 +26,26 @@ struct MainTabView: View {
 
         ZStack(alignment: .bottom) {
             TabView(selection: $appState.selectedTab) {
-                HomeView(appState: appState)
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(Tab.home)
+                NavigationStack(path: $homePath) {
+                    HomeView(appState: appState, homePath: $homePath)
+                        .toolbar(.hidden, for: .navigationBar)
+                        .navigationDestination(for: HomeRoute.self) { route in
+                            switch route {
+                            case .readingDetail(let reading):
+                                Text("Reading: \(reading.dateFormatted)")
+                            case .chemicalDetail(let chemType):
+                                if let pool = appState.currentPool {
+                                    ChemicalDetailView(
+                                        chemicalType: chemType,
+                                        pool: pool,
+                                        modelContext: modelContext
+                                    )
+                                }
+                            }
+                        }
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(Tab.home)
 
                 NavigationStack {
                     if let pool = appState.currentPool {

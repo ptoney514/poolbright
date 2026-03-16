@@ -41,4 +41,13 @@ final class ReadingRepository {
     func recentReadings(pool: Pool, count: Int) -> [Reading] {
         fetchForPool(pool, limit: count)
     }
+
+    func fetchInDateRange(pool: Pool, from: Date, to: Date) -> [Reading] {
+        let poolId = pool.id
+        var descriptor = FetchDescriptor<Reading>(
+            predicate: #Predicate { $0.pool?.id == poolId && $0.createdAt >= from && $0.createdAt <= to },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        return (try? modelContext.fetch(descriptor)) ?? []
+    }
 }

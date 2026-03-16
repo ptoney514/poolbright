@@ -32,6 +32,10 @@ final class ChemicalLog {
     var unitRaw: String
     var note: String
     var createdAt: Date
+    var chemicalTypeRaw: String?
+    var productName: String?
+    var sourceReadingId: UUID?
+    var resultNote: String?
 
     init(
         id: UUID = UUID(),
@@ -54,6 +58,11 @@ final class ChemicalLog {
     var unit: ChemicalDoseUnit {
         get { ChemicalDoseUnit(rawValue: unitRaw) ?? .oz }
         set { unitRaw = newValue.rawValue }
+    }
+
+    var chemicalType: ChemicalType? {
+        get { chemicalTypeRaw.flatMap { ChemicalType(rawValue: $0) } }
+        set { chemicalTypeRaw = newValue?.rawValue }
     }
 
     var amountFormatted: String {
