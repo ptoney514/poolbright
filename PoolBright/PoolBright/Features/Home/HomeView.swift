@@ -3,6 +3,7 @@ import SwiftData
 
 struct HomeView: View {
     @Bindable var appState: AppState
+    @Binding var homePath: NavigationPath
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HomeViewModel()
     @State private var weatherService = WeatherService()
@@ -24,34 +25,67 @@ struct HomeView: View {
                     gradientHeader
 
                     VStack(spacing: Theme.Spacing.lg) {
-                        poolStatusCard
-                            .staggeredAppear(index: 0, appeared: appeared)
-
                         if AuthManager.shared.isGuestMode {
                             guestAccessCard
-                                .staggeredAppear(index: 1, appeared: appeared)
+                                .staggeredAppear(index: 0, appeared: appeared)
                         }
 
-                        weatherReadinessCard
-                            .staggeredAppear(index: 2, appeared: appeared)
+                        // V7 Weather Strip
+                        WeatherStripView(weather: viewModel.weatherSnapshot)
+                            .staggeredAppear(index: 1, appeared: appeared)
 
+                        // V7 Readiness Gauge
+                        ReadinessGaugeView(
+                            score: viewModel.readinessScore,
+                            lastScore: viewModel.lastScore,
+                            streakResult: viewModel.streakResult,
+                            testedCount: viewModel.activeSession.enteredCount
+                        )
+                        .staggeredAppear(index: 2, appeared: appeared)
+
+                        // V7 Chemical Input Grid
+                        ChemicalGridView(
+                            fcText: $viewModel.activeSession.fcText,
+                            ccText: $viewModel.activeSession.ccText,
+                            phText: $viewModel.activeSession.phText,
+                            alkText: $viewModel.activeSession.alkText,
+                            cyaText: $viewModel.activeSession.cyaText,
+                            evaluations: viewModel.evaluationLevels,
+                            onCardTap: { chemType in
+                                homePath.append(HomeRoute.chemicalDetail(chemType))
+                            }
+                        )
+                        .staggeredAppear(index: 3, appeared: appeared)
+                        .onChange(of: viewModel.activeSession.fcText) { _, _ in viewModel.onInputChanged() }
+                        .onChange(of: viewModel.activeSession.ccText) { _, _ in viewModel.onInputChanged() }
+                        .onChange(of: viewModel.activeSession.phText) { _, _ in viewModel.onInputChanged() }
+                        .onChange(of: viewModel.activeSession.alkText) { _, _ in viewModel.onInputChanged() }
+                        .onChange(of: viewModel.activeSession.cyaText) { _, _ in viewModel.onInputChanged() }
+
+                        // V7 Intelligence Panel
+                        IntelPanelView(evaluations: viewModel.evaluations)
+                            .staggeredAppear(index: 4, appeared: appeared)
+
+                        // V7 Suggestion Card
+                        if let suggestion = viewModel.suggestion {
+                            SuggestionCardView(suggestion: suggestion) {
+                                viewModel.suggestion = nil
+                            }
+                            .staggeredAppear(index: 5, appeared: appeared)
+                        }
+
+                        // Existing sections as fallback
                         if viewModel.hasReadings {
-                            chemistryMiniCards
-                                .staggeredAppear(index: 3, appeared: appeared)
-
-                            aiInsightCard
-                                .staggeredAppear(index: 4, appeared: appeared)
-
                             actionsSection
-                                .staggeredAppear(index: 5, appeared: appeared)
+                                .staggeredAppear(index: 6, appeared: appeared)
 
                             if !recentActivity.isEmpty {
                                 recentActivitySection
-                                    .staggeredAppear(index: 6, appeared: appeared)
+                                    .staggeredAppear(index: 7, appeared: appeared)
                             }
-                        } else {
+                        } else if viewModel.activeSession.enteredCount == 0 {
                             emptyStateSection
-                                .staggeredAppear(index: 3, appeared: appeared)
+                                .staggeredAppear(index: 6, appeared: appeared)
                         }
                     }
                     .padding(.horizontal, Theme.Spacing.md)
@@ -80,6 +114,7 @@ struct HomeView: View {
         }
         .onAppear {
             viewModel.pool = appState.currentPool
+            viewModel.computeStreak()
             refreshWeather(for: appState.currentPool)
 
             if reduceMotion {
@@ -429,6 +464,7 @@ struct HomeView: View {
 
                     if let current = weatherService.liveConditions(for: geocoded.latitude, longitude: geocoded.longitude) {
                         weatherAlerts = WeatherAdvisor.evaluate(current)
+                        viewModel.weatherSnapshot = current.toWeatherSnapshot()
                     } else {
                         weatherAlerts = []
                     }
@@ -446,6 +482,7 @@ struct HomeView: View {
 
             if let current = weatherService.liveConditions(for: latitude, longitude: longitude) {
                 weatherAlerts = WeatherAdvisor.evaluate(current)
+                viewModel.weatherSnapshot = current.toWeatherSnapshot()
             } else {
                 weatherAlerts = []
             }
@@ -816,7 +853,7 @@ private extension ChemStatus {
     appState.themeVariant = .variantA
     ThemeVariant.current = .variantA
 
-    return HomeView(appState: appState)
+    return HomeView(appState: appState, homePath: .constant(NavigationPath()))
         .environment(appState)
         .modelContainer(
             for: [
@@ -837,7 +874,7 @@ private extension ChemStatus {
     appState.themeVariant = .variantB
     ThemeVariant.current = .variantB
 
-    return HomeView(appState: appState)
+    return HomeView(appState: appState, homePath: .constant(NavigationPath()))
         .environment(appState)
         .modelContainer(
             for: [

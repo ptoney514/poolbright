@@ -2,6 +2,7 @@ import Foundation
 
 enum HomeRoute: Hashable {
     case readingDetail(Reading)
+    case chemicalDetail(ChemicalType)
 }
 
 enum HistoryRoute: Hashable {

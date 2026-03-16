@@ -8,6 +8,17 @@ final class HomeViewModel {
     var showingTestSheet = false
     private let readingFreshnessHours: Double = 48
 
+    // MARK: - V7 Testing Co-Pilot State
+
+    var activeSession = ActiveTestingSession()
+    var evaluations: [ChemicalType: EvaluationResult] = [:]
+    var readinessScore: Int = 0
+    var lastScore: Int?
+    var suggestion: SuggestionResult?
+    var weatherSnapshot: WeatherSnapshot?
+    var streakResult: StreakResult = .empty
+    private var evaluationTask: Task<Void, Never>?
+
     var poolName: String {
         pool?.name ?? "My Pool"
     }
@@ -83,4 +94,53 @@ final class HomeViewModel {
     var cyaValue: String { latestReading?.cya?.chemValue ?? "--" }
     var chValue: String { latestReading?.ch?.chemValue ?? "--" }
     var saltValue: String { latestReading?.salt?.chemValue ?? "--" }
+
+    // MARK: - V7 Evaluation Levels
+
+    var evaluationLevels: [ChemicalType: EvaluationLevel] {
+        evaluations.mapValues(\.level)
+    }
+
+    // MARK: - V7 Debounced Evaluation
+
+    func onInputChanged() {
+        evaluationTask?.cancel()
+        evaluationTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            self?.evaluateAll()
+        }
+    }
+
+    private func evaluateAll() {
+        let readings = activeSession.parsedReadings
+        guard !readings.isEmpty else {
+            evaluations = [:]
+            readinessScore = 0
+            suggestion = nil
+            return
+        }
+
+        let context = EvaluationContext(
+            readings: readings,
+            weather: weatherSnapshot,
+            poolGallons: pool?.volumeGallons ?? 15000
+        )
+
+        evaluations = ChemicalEvaluationEngine.evaluateAll(context: context)
+        readinessScore = ReadinessScoreCalculator.calculate(evaluations: evaluations)
+        suggestion = TestingSuggestionEngine.suggest(readings: readings, evaluations: evaluations)
+    }
+
+    // MARK: - V7 Streak Computation
+
+    func computeStreak() {
+        guard let pool else {
+            streakResult = .empty
+            return
+        }
+        let dates = pool.readings.map(\.createdAt)
+        streakResult = TestingStreakCalculator.calculate(readingDates: dates)
+        lastScore = pool.latestReading?.readinessScore
+    }
 }
