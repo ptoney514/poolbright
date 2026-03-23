@@ -214,6 +214,7 @@ struct MyPoolsView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("profile_button")
                 .accessibilityLabel("Profile")
                 .accessibilityHint("Opens profile, account, and subscription controls.")
 
@@ -228,6 +229,7 @@ struct MyPoolsView: View {
                         .shadow(color: Theme.Colors.midnight.opacity(0.2), radius: 8, x: 0, y: 4)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("add_pool_button")
                 .accessibilityLabel("Add water body")
                 .accessibilityHint("Creates a new pool or spa profile.")
             }

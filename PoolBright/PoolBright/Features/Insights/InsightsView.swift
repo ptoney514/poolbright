@@ -79,6 +79,7 @@ struct InsightsView: View {
                         .adaptiveCardStyle(colorScheme)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("view_full_history_link")
                     .staggeredAppear(index: 6, appeared: appeared)
                 }
             }

@@ -80,6 +80,7 @@ struct OnboardingFlowView: View {
                             )
                         }
                     }
+                    .accessibilityIdentifier("onboarding_next")
                     .accessibilityLabel("Next")
                     .accessibilityHint("Moves to the next onboarding step.")
                 } else {
@@ -89,6 +90,7 @@ struct OnboardingFlowView: View {
                         }
                     }
                     .disabled(isFinishing)
+                    .accessibilityIdentifier("onboarding_get_started")
                     .accessibilityLabel(isFinishing ? "Setting up account" : "Get started")
                     .accessibilityHint("Completes onboarding and creates your pool profile.")
                 }

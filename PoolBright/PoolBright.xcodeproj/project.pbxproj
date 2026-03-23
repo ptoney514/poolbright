@@ -11,6 +11,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		F2263A0A2F6419580002386F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F226398D2F4419570002386F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F22639942F4419570002386F;
+			remoteInfo = PoolBright;
+		};
 		F22639BA2F4419580002386F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = F226398D2F4419570002386F /* Project object */;
@@ -44,6 +51,7 @@
 /* Begin PBXFileReference section */
 		F22639952F4419570002386F /* PoolBright.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PoolBright.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F22639B02F4419580002386F /* PoolBrightTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PoolBrightTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F2263A002F6419580002386F /* PoolBrightUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PoolBrightUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F22639C02F4419580002386F /* PoolBrightWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PoolBrightWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -61,6 +69,11 @@
 		F22639C12F4419580002386F /* PoolBrightWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = PoolBrightWidget;
+			sourceTree = "<group>";
+		};
+		F2263A012F6419580002386F /* PoolBrightUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PoolBrightUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -87,6 +100,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F2263A022F6419580002386F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -95,6 +115,7 @@
 			children = (
 				F22639972F4419570002386F /* PoolBright */,
 				F22639B12F4419580002386F /* PoolBrightTests */,
+				F2263A012F6419580002386F /* PoolBrightUITests */,
 				F22639C12F4419580002386F /* PoolBrightWidget */,
 				F22639962F4419570002386F /* Products */,
 			);
@@ -105,6 +126,7 @@
 			children = (
 				F22639952F4419570002386F /* PoolBright.app */,
 				F22639B02F4419580002386F /* PoolBrightTests.xctest */,
+				F2263A002F6419580002386F /* PoolBrightUITests.xctest */,
 				F22639C02F4419580002386F /* PoolBrightWidget.appex */,
 			);
 			name = Products;
@@ -158,6 +180,27 @@
 			productReference = F22639B02F4419580002386F /* PoolBrightTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		F2263A052F6419580002386F /* PoolBrightUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F2263A062F6419580002386F /* Build configuration list for PBXNativeTarget "PoolBrightUITests" */;
+			buildPhases = (
+				F2263A032F6419580002386F /* Sources */,
+				F2263A022F6419580002386F /* Frameworks */,
+				F2263A042F6419580002386F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F2263A092F6419580002386F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F2263A012F6419580002386F /* PoolBrightUITests */,
+			);
+			name = PoolBrightUITests;
+			productName = PoolBrightUITests;
+			productReference = F2263A002F6419580002386F /* PoolBrightUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		F22639C52F4419580002386F /* PoolBrightWidget */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F22639C62F4419580002386F /* Build configuration list for PBXNativeTarget "PoolBrightWidget" */;
@@ -198,6 +241,10 @@
 					F22639C52F4419580002386F = {
 						CreatedOnToolsVersion = 26.2;
 					};
+					F2263A052F6419580002386F = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = F22639942F4419570002386F;
+					};
 				};
 			};
 			buildConfigurationList = F22639902F4419570002386F /* Build configuration list for PBXProject "PoolBright" */;
@@ -216,6 +263,7 @@
 			targets = (
 				F22639942F4419570002386F /* PoolBright */,
 				F22639B52F4419580002386F /* PoolBrightTests */,
+				F2263A052F6419580002386F /* PoolBrightUITests */,
 				F22639C52F4419580002386F /* PoolBrightWidget */,
 			);
 		};
@@ -237,6 +285,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		F22639C42F4419580002386F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F2263A042F6419580002386F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -267,6 +322,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F2263A032F6419580002386F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -279,6 +341,11 @@
 			isa = PBXTargetDependency;
 			target = F22639C52F4419580002386F /* PoolBrightWidget */;
 			targetProxy = F22639CB2F4419580002386F /* PBXContainerItemProxy */;
+		};
+		F2263A092F6419580002386F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F22639942F4419570002386F /* PoolBright */;
+			targetProxy = F2263A0A2F6419580002386F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -601,6 +668,46 @@
 			};
 			name = Release;
 		};
+		F2263A072F6419580002386F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 18;
+				DEVELOPMENT_TEAM = D8ZN46PWMG;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.poolbright.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = PoolBright;
+			};
+			name = Debug;
+		};
+		F2263A082F6419580002386F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 18;
+				DEVELOPMENT_TEAM = D8ZN46PWMG;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.poolbright.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = PoolBright;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -636,6 +743,15 @@
 			buildConfigurations = (
 				F22639C72F4419580002386F /* Debug */,
 				F22639C82F4419580002386F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F2263A062F6419580002386F /* Build configuration list for PBXNativeTarget "PoolBrightUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F2263A072F6419580002386F /* Debug */,
+				F2263A082F6419580002386F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
