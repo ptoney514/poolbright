@@ -181,6 +181,7 @@ struct TestChatView: View {
                         isInputFocused = false
                         vm.send()
                     }
+                    .accessibilityIdentifier("chat_input")
                     .accessibilityLabel("Test response")
                     .accessibilityHint("Type your water reading or response.")
 
@@ -198,6 +199,7 @@ struct TestChatView: View {
                         )
                 }
                 .disabled(!canSend)
+                .accessibilityIdentifier("chat_send_button")
                 .accessibilityLabel("Send message")
                 .accessibilityHint("Submits your test response.")
             }

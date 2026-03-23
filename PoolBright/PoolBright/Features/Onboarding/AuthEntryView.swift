@@ -128,6 +128,7 @@ struct AuthEntryView: View {
                     )
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("try_as_guest_button")
             .accessibilityHint("Continues without creating an account.")
 
             Button {
@@ -143,6 +144,7 @@ struct AuthEntryView: View {
                     .background(Theme.Colors.ctaGradient, in: RoundedRectangle(cornerRadius: Theme.Radii.lg, style: .continuous))
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("sign_in_button")
             .accessibilityHint("Opens sign in and account creation options.")
         }
     }

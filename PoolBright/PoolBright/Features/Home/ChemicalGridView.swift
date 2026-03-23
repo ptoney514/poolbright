@@ -24,6 +24,7 @@ struct ChemicalGridView: View {
                 targetRange: formatRange(.fc),
                 onTap: { onCardTap(.fc) }
             )
+            .accessibilityIdentifier("chemical_card_fc")
 
             PHCardView(
                 phText: $phText,
@@ -31,6 +32,7 @@ struct ChemicalGridView: View {
                 targetRange: formatRange(.ph),
                 onTap: { onCardTap(.ph) }
             )
+            .accessibilityIdentifier("chemical_card_ph")
 
             AlkCardView(
                 alkText: $alkText,
@@ -38,6 +40,7 @@ struct ChemicalGridView: View {
                 targetRange: formatRange(.alk),
                 onTap: { onCardTap(.alk) }
             )
+            .accessibilityIdentifier("chemical_card_alk")
 
             CYACardView(
                 cyaText: $cyaText,
@@ -45,6 +48,7 @@ struct ChemicalGridView: View {
                 targetRange: formatRange(.cya),
                 onTap: { onCardTap(.cya) }
             )
+            .accessibilityIdentifier("chemical_card_cya")
         }
     }
 

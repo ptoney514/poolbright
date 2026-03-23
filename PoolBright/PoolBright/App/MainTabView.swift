@@ -353,6 +353,7 @@ private struct ModernTabBar: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("tab_quickAction")
         .accessibilityLabel("Quick Test")
         .accessibilityHint("Opens quick actions for testing, chemical logs, and notes.")
     }
@@ -402,6 +403,7 @@ private struct ModernTabBar: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("tab_\(tab.rawValue)")
         .accessibilityLabel(tab.title)
         .accessibilityHint("Switches to the \(tab.title) tab.")
         .accessibilityValue(isActive ? "Selected" : "Not selected")

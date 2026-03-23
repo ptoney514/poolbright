@@ -32,6 +32,7 @@ struct OnboardingNameView: View {
                     .themed(shadow: Theme.Shadows.sm)
                     .focused($isFocused)
                     .submitLabel(.done)
+                    .accessibilityIdentifier("onboarding_pool_name_input")
                     .accessibilityLabel("Pool name")
                     .accessibilityHint("Enter a name you will recognize later.")
 
