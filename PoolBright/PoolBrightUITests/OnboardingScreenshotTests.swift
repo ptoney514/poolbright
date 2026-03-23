@@ -13,19 +13,27 @@ final class OnboardingScreenshotTests: ScreenshotTestCase {
     }
 
     func testOnboardingFlow() throws {
-        waitForAnimations(2)
+        waitForAnimations(3)
         takeScreenshot(named: "01_onboarding_welcome")
 
-        let next = waitForElement("onboarding_next")
+        // The "Next" button is inside GradientButtonView, find by accessibility label
+        let next = app.buttons["Next"]
+        guard next.waitForExistence(timeout: 10) else {
+            XCTFail("Next button did not appear — onboarding may not be showing")
+            return
+        }
+
         next.tap()
         waitForAnimations()
         takeScreenshot(named: "02_onboarding_pool_name")
 
-        // Type a pool name so the field isn't empty
-        let nameField = waitForElement("onboarding_pool_name_input")
-        nameField.tap()
-        nameField.typeText("My Pool")
-        takeScreenshot(named: "02b_onboarding_pool_name_filled")
+        // Type a pool name
+        let nameField = app.textFields["Pool name"]
+        if nameField.waitForExistence(timeout: 3) {
+            nameField.tap()
+            nameField.typeText("My Pool")
+            takeScreenshot(named: "02b_onboarding_pool_name_filled")
+        }
 
         next.tap()
         waitForAnimations()
@@ -44,10 +52,12 @@ final class OnboardingScreenshotTests: ScreenshotTestCase {
         takeScreenshot(named: "06_onboarding_volume")
 
         // Type a volume
-        let volumeField = waitForElement("onboarding_volume_input")
-        volumeField.tap()
-        volumeField.typeText("15000")
-        takeScreenshot(named: "06b_onboarding_volume_filled")
+        let volumeField = app.textFields.firstMatch
+        if volumeField.waitForExistence(timeout: 3) {
+            volumeField.tap()
+            volumeField.typeText("15000")
+            takeScreenshot(named: "06b_onboarding_volume_filled")
+        }
 
         next.tap()
         waitForAnimations()

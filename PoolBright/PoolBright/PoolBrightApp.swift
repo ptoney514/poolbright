@@ -46,6 +46,10 @@ struct PoolBrightApp: App {
 
     @MainActor
     private func configureForUITests() {
+        // Reset UserDefaults so prior test state doesn't leak
+        UserDefaults.standard.removeObject(forKey: "hasCompletedOnboarding")
+        UserDefaults.standard.removeObject(forKey: "hasAuthenticated")
+
         let skipOnboarding = !CommandLine.arguments.contains("-UITestOnboarding")
         let skipAuth = !CommandLine.arguments.contains("-UITestShowAuth")
 
