@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct ProfileView: View {
-    @Binding var themeVariant: ThemeVariant
     let onRequestSignIn: () -> Void
     let onUpgrade: () -> Void
     let onManageSubscription: () -> Void
@@ -34,17 +33,11 @@ struct ProfileView: View {
                     membershipCard
                         .staggeredAppear(index: 2, appeared: appeared)
 
-                    preferencesCard
-                        .staggeredAppear(index: 3, appeared: appeared)
-
                     securityCard
-                        .staggeredAppear(index: 4, appeared: appeared)
+                        .staggeredAppear(index: 3, appeared: appeared)
                 } else {
                     guestModeCard
                         .staggeredAppear(index: 1, appeared: appeared)
-
-                    preferencesCard
-                        .staggeredAppear(index: 2, appeared: appeared)
                 }
             }
             .padding(.horizontal, Theme.Spacing.md)
@@ -292,36 +285,6 @@ struct ProfileView: View {
         .adaptiveCardStyle(colorScheme)
     }
 
-    private var preferencesCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Experience")
-                .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
-
-            Text("Choose the visual language for your dashboard.")
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
-
-            Picker(
-                "Design Variant",
-                selection: Binding(
-                    get: { themeVariant },
-                    set: { nextVariant in
-                        themeVariant = nextVariant
-                        HapticManager.selection()
-                    }
-                )
-            ) {
-                ForEach(ThemeVariant.allCases) { variant in
-                    Text(variant.displayName).tag(variant)
-                }
-            }
-            .pickerStyle(.segmented)
-        }
-        .padding(Theme.Spacing.md)
-        .adaptiveCardStyle(colorScheme)
-    }
-
     private var securityCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Security")
@@ -519,11 +482,8 @@ private enum ActionButtonStyle {
 }
 
 #Preview {
-    @Previewable @State var variant: ThemeVariant = .variantA
-
-    return NavigationStack {
+    NavigationStack {
         ProfileView(
-            themeVariant: $variant,
             onRequestSignIn: {},
             onUpgrade: {},
             onManageSubscription: {},

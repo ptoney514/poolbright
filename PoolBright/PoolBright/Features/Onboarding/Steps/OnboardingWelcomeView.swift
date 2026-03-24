@@ -67,10 +67,19 @@ struct OnboardingWelcomeView: View {
         }
         .padding(Theme.Spacing.lg)
         .background(
-            LinearGradient(
-                colors: [Theme.Colors.midnight, Theme.Colors.blueDepth, Theme.Colors.azure],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            MeshGradient(
+                width: 3,
+                height: 3,
+                points: [
+                    [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
+                    [0.0, 0.5], [0.5, 0.5], [1.0, 0.5],
+                    [0.0, 1.0], [0.5, 1.0], [1.0, 1.0]
+                ],
+                colors: [
+                    Theme.Colors.midnight, Theme.Colors.midnight, Theme.Colors.blueDepth,
+                    Theme.Colors.midnight, Theme.Colors.blueDepth, Theme.Colors.azure,
+                    Theme.Colors.blueDepth, Theme.Colors.azure, Theme.Colors.accent
+                ]
             )
         )
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.xxl, style: .continuous))

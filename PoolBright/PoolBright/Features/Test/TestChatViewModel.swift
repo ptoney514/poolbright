@@ -2,12 +2,47 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// Drives the guided test chat as a finite state machine.
+/// A single message in the guided test chat flow (kept for backward compatibility).
+struct ChatMessage: Identifiable {
+    let id = UUID()
+    let text: String
+    let isUser: Bool
+    let timestamp: Date
+    var dosageOutput: DosageOutput?
+
+    init(text: String, isUser: Bool, dosageOutput: DosageOutput? = nil) {
+        self.text = text
+        self.isUser = isUser
+        self.timestamp = Date()
+        self.dosageOutput = dosageOutput
+    }
+}
+
+/// Drives the guided test flow as a finite state machine.
 /// Each state collects one reading value; no LLM is involved.
+/// The card-based UI is driven by `currentPage`.
 @MainActor @Observable
 final class TestChatViewModel {
 
-    // MARK: - Published State
+    // MARK: - Card Flow State
+
+    /// Current page index driving the horizontal scroll position.
+    /// Pages: 0=FC, 1=pH, 2=TA, 3=CYA, 4=Clarity, 5=Results
+    var currentPage: Int? = 0
+
+    /// Total number of pages in the card flow.
+    var totalPages: Int { 6 }
+
+    /// Whether the engine is currently calculating results.
+    var isGenerating: Bool = false
+
+    // Per-chemical text inputs for the card UI
+    var fcInput: String = ""
+    var phInput: String = ""
+    var taInput: String = ""
+    var cyaInput: String = ""
+
+    // MARK: - Published State (kept for backward compatibility)
 
     var messages: [ChatMessage] = []
     var inputText: String = ""
@@ -38,7 +73,112 @@ final class TestChatViewModel {
         refreshMissionState()
     }
 
-    // MARK: - Actions
+    // MARK: - Card Flow Actions
+
+    /// Resets all inputs and navigates to the first card.
+    func startCardFlow() {
+        fcInput = ""
+        phInput = ""
+        taInput = ""
+        cyaInput = ""
+        fc = nil
+        ph = nil
+        ta = nil
+        cya = nil
+        waterClarity = nil
+        userRating = nil
+        userFeedback = nil
+        currentDosageOutput = nil
+        isGenerating = false
+        chatState = .askFC
+        currentPage = 0
+    }
+
+    func advanceFromFC() {
+        fc = InputParser.parse(fcInput)
+        chatState = .askPH
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 1
+        }
+    }
+
+    func skipFC() {
+        fc = nil
+        fcInput = ""
+        chatState = .askPH
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 1
+        }
+    }
+
+    func advanceFromPH() {
+        ph = InputParser.parse(phInput)
+        chatState = .askTA
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 2
+        }
+    }
+
+    func skipPH() {
+        ph = nil
+        phInput = ""
+        chatState = .askTA
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 2
+        }
+    }
+
+    func advanceFromTA() {
+        ta = InputParser.parse(taInput)
+        chatState = .askCYA
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 3
+        }
+    }
+
+    func skipTA() {
+        ta = nil
+        taInput = ""
+        chatState = .askCYA
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 3
+        }
+    }
+
+    func advanceFromCYA() {
+        cya = InputParser.parse(cyaInput)
+        chatState = .askClarity
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 4
+        }
+    }
+
+    func skipCYA() {
+        cya = nil
+        cyaInput = ""
+        chatState = .askClarity
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 4
+        }
+    }
+
+    func advanceFromClarity(selection: WaterClarity) {
+        waterClarity = selection
+        chatState = .generating
+        isGenerating = true
+        withAnimation(Theme.Animations.snappy) {
+            currentPage = 5
+        }
+        generate()
+    }
+
+    /// Submits a rating from the results card.
+    func submitRating(_ rating: Int) {
+        userRating = rating
+        saveFeedback()
+    }
+
+    // MARK: - Legacy Chat Actions (kept for backward compatibility)
 
     func startTest() {
         messages.removeAll()
@@ -75,24 +215,12 @@ final class TestChatViewModel {
         mission.nextCheckAt = Date().addingTimeInterval(2 * 60 * 60)
         mission.updatedAt = Date()
         try? modelContext.save()
-        appendAIMessage("Logged. Keep filtering continuously, then retest in 1-2 hours.")
         refreshMissionState()
     }
 
     func launchRetestFlowFromMission() {
         guard activeSlamMission != nil else { return }
-
-        fc = nil
-        ph = nil
-        ta = nil
-        cya = nil
-        waterClarity = nil
-        userRating = nil
-        userFeedback = nil
-        currentDosageOutput = nil
-
-        appendAIMessage("Let's run the next checkpoint test for your mission.")
-        transition(to: .askFC)
+        startCardFlow()
     }
 
     func completeMissionFromTest() {
@@ -111,7 +239,6 @@ final class TestChatViewModel {
             detail: "User marked the SLAM mission complete."
         )
         try? modelContext.save()
-        appendAIMessage("Nice work. SLAM mission marked complete. Keep your normal maintenance cadence.")
         refreshMissionState()
     }
 
@@ -170,7 +297,6 @@ final class TestChatViewModel {
             appendAIMessage(state.prompt)
             generate()
         case .showResults:
-            // Results shown via RecommendationCardView embedded in the message
             break
         default:
             appendAIMessage(state.prompt)
@@ -257,6 +383,7 @@ final class TestChatViewModel {
             let output = DosageEngine.calculate(pool: pool, reading: reading)
             reading.dosageOutput = output
             currentDosageOutput = output
+            isGenerating = false
 
             modelContext.insert(reading)
             do {
@@ -314,7 +441,7 @@ final class TestChatViewModel {
                 "Here are your results!",
                 dosageOutput: output
             )
-            transition(to: .askFeedback)
+            chatState = .showResults
         }
     }
 

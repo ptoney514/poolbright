@@ -1,220 +1,71 @@
 import Foundation
 import SwiftUI
 
-enum ThemeVariant: String, CaseIterable, Identifiable {
-    case variantA = "variant_a"
-    case variantB = "variant_b"
-
-    private static let storageKey = "themeVariant"
-
-    var id: String { rawValue }
-
-    var shortLabel: String {
-        switch self {
-        case .variantA: "A"
-        case .variantB: "B"
-        }
-    }
-
-    var displayName: String {
-        switch self {
-        case .variantA: "Variant A"
-        case .variantB: "Variant B"
-        }
-    }
-
-    static var current: ThemeVariant {
-        get {
-            guard
-                let raw = UserDefaults.standard.string(forKey: storageKey),
-                let variant = ThemeVariant(rawValue: raw)
-            else {
-                return .variantA
-            }
-            return variant
-        }
-        set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: storageKey)
-        }
-    }
-}
-
 enum Theme {
     // MARK: - Colors
 
     enum Colors {
-        private struct Palette {
-            let midnight: Color
-            let blueDepth: Color
-            let azure: Color
-            let poolTeal: Color
-            let accent: Color
-            let success: Color
-            let warning: Color
-            let error: Color
-            let background: Color
-            let card: Color
-            let textPrimary: Color
-            let textSecondary: Color
-            let backgroundDark: Color
-            let cardDark: Color
-            let textPrimaryDark: Color
-            let textSecondaryDark: Color
-            let glassStroke: Color
-            let tealShadow: Color
-            let heroStroke: Color
-            let tabBarLight: Color
-            let tabBarDark: Color
-            let tabBarStrokeLight: Color
-            let tabBarStrokeDark: Color
-            let chipLight: Color
-            let chipDark: Color
-            let chipStrokeLight: Color
-            let chipStrokeDark: Color
-            let chipShadow: Color
-            let selectedChipText: Color
-            let headerStops: [Color]
-            let accentStops: [Color]
-            let ctaStops: [Color]
-            let aiStops: [Color]
-            let guestStops: [Color]
-            let weatherStops: [Color]
-            let missionStops: [Color]
-            let activeTabStops: [Color]
-            let activeTabStroke: Color
-            let quickActionIcon: Color
-            let cardStrokeLight: Color
-            let cardStrokeDark: Color
-        }
+        // Primary palette (Variant A — deep navy / electric blue)
+        static let midnight = Color(hex: "04112F")
+        static let blueDepth = Color(hex: "0B2E7A")
+        static let azure = Color(hex: "1A67FF")
+        static let poolTeal = Color(hex: "158CFF")
+        static let accent = Color(hex: "29D2FF")
+        static let success = Color(hex: "27AE60")
+        static let warning = Color(hex: "F5A623")
+        static let error = Color(hex: "E74C3C")
 
-        private static func palette(for variant: ThemeVariant = .current) -> Palette {
-            switch variant {
-            case .variantA:
-                Palette(
-                    midnight: Color(hex: "04112F"),
-                    blueDepth: Color(hex: "0B2E7A"),
-                    azure: Color(hex: "1A67FF"),
-                    poolTeal: Color(hex: "158CFF"),
-                    accent: Color(hex: "29D2FF"),
-                    success: Color(hex: "27AE60"),
-                    warning: Color(hex: "F5A623"),
-                    error: Color(hex: "E74C3C"),
-                    background: Color(hex: "EDF3FF"),
-                    card: Color.white,
-                    textPrimary: Color(hex: "0F214D"),
-                    textSecondary: Color(hex: "5F7298"),
-                    backgroundDark: Color(hex: "020916"),
-                    cardDark: Color(hex: "0B1837"),
-                    textPrimaryDark: Color(hex: "E6EEFF"),
-                    textSecondaryDark: Color(hex: "A8B9DA"),
-                    glassStroke: Color.white.opacity(0.26),
-                    tealShadow: Color(hex: "1A67FF").opacity(0.2),
-                    heroStroke: Color.white.opacity(0.28),
-                    tabBarLight: Color.white.opacity(0.72),
-                    tabBarDark: Color(hex: "0B1837").opacity(0.72),
-                    tabBarStrokeLight: Color.white.opacity(0.34),
-                    tabBarStrokeDark: Color.white.opacity(0.16),
-                    chipLight: Color.white,
-                    chipDark: Color(hex: "0B1837"),
-                    chipStrokeLight: Color.white.opacity(0.2),
-                    chipStrokeDark: Color.white.opacity(0.16),
-                    chipShadow: Color(hex: "04112F").opacity(0.18),
-                    selectedChipText: .white,
-                    headerStops: [Color(hex: "04112F"), Color(hex: "0B2E7A"), Color(hex: "1A67FF")],
-                    accentStops: [Color(hex: "158CFF"), Color(hex: "29D2FF")],
-                    ctaStops: [Color(hex: "0E4CD4"), Color(hex: "158CFF"), Color(hex: "29D2FF")],
-                    aiStops: [Color(hex: "0C4DFF"), Color(hex: "2EC7FF")],
-                    guestStops: [Color(hex: "1A67FF"), Color(hex: "158CFF")],
-                    weatherStops: [Color(hex: "0B2E7A"), Color(hex: "1A67FF")],
-                    missionStops: [Color(hex: "0B2E7A"), Color(hex: "158CFF")],
-                    activeTabStops: [Color.white.opacity(0.85), Color(hex: "D8E7FF").opacity(0.86)],
-                    activeTabStroke: Color.white.opacity(0.9),
-                    quickActionIcon: .white,
-                    cardStrokeLight: Color.white.opacity(0.0),
-                    cardStrokeDark: Color.white.opacity(0.0)
-                )
-            case .variantB:
-                Palette(
-                    midnight: Color(hex: "0E2645"),
-                    blueDepth: Color(hex: "1A4B73"),
-                    azure: Color(hex: "2F739F"),
-                    poolTeal: Color(hex: "1E5F86"),
-                    accent: Color(hex: "E3A739"),
-                    success: Color(hex: "2D8A5A"),
-                    warning: Color(hex: "C9862F"),
-                    error: Color(hex: "B94A3A"),
-                    background: Color(hex: "F6F3EA"),
-                    card: Color(hex: "FCF8F1"),
-                    textPrimary: Color(hex: "122640"),
-                    textSecondary: Color(hex: "627186"),
-                    backgroundDark: Color(hex: "071427"),
-                    cardDark: Color(hex: "11253E"),
-                    textPrimaryDark: Color(hex: "EAF0FA"),
-                    textSecondaryDark: Color(hex: "A9B8CD"),
-                    glassStroke: Color(hex: "122640").opacity(0.12),
-                    tealShadow: Color(hex: "122640").opacity(0.08),
-                    heroStroke: Color(hex: "F6E7C5").opacity(0.42),
-                    tabBarLight: Color(hex: "F3EBDD"),
-                    tabBarDark: Color(hex: "122640").opacity(0.92),
-                    tabBarStrokeLight: Color(hex: "122640").opacity(0.12),
-                    tabBarStrokeDark: Color.white.opacity(0.18),
-                    chipLight: Color(hex: "F1EBDD"),
-                    chipDark: Color(hex: "1A3350"),
-                    chipStrokeLight: Color(hex: "122640").opacity(0.14),
-                    chipStrokeDark: Color.white.opacity(0.2),
-                    chipShadow: Color(hex: "122640").opacity(0.1),
-                    selectedChipText: Color(hex: "122640"),
-                    headerStops: [Color(hex: "0E2645"), Color(hex: "1A4B73"), Color(hex: "D2A351")],
-                    accentStops: [Color(hex: "1E5F86"), Color(hex: "E3A739")],
-                    ctaStops: [Color(hex: "1A4B73"), Color(hex: "2F739F"), Color(hex: "E3A739")],
-                    aiStops: [Color(hex: "1B466D"), Color(hex: "2A6F99")],
-                    guestStops: [Color(hex: "1B466D"), Color(hex: "2A6F99")],
-                    weatherStops: [Color(hex: "1B466D"), Color(hex: "2F739F")],
-                    missionStops: [Color(hex: "1B466D"), Color(hex: "D2A351")],
-                    activeTabStops: [Color(hex: "F1E4C8"), Color(hex: "E5D0A1")],
-                    activeTabStroke: Color(hex: "122640").opacity(0.2),
-                    quickActionIcon: Color(hex: "122640"),
-                    cardStrokeLight: Color(hex: "122640").opacity(0.1),
-                    cardStrokeDark: Color.white.opacity(0.12)
-                )
-            }
-        }
+        // Light mode surfaces
+        static let background = Color(hex: "EDF3FF")
+        static let card = Color.white
+        static let textPrimary = Color(hex: "0F214D")
+        static let textSecondary = Color(hex: "5F7298")
 
+        // Dark mode surfaces
+        static let backgroundDark = Color(hex: "020916")
+        static let cardDark = Color(hex: "0B1837")
+        static let textPrimaryDark = Color(hex: "E6EEFF")
+        static let textSecondaryDark = Color(hex: "A8B9DA")
+
+        // Strokes & shadows
+        static let glassStroke = Color.white.opacity(0.26)
+        static let tealShadow = Color(hex: "1A67FF").opacity(0.2)
+        static let heroStroke = Color.white.opacity(0.28)
+        static let onPrimaryButton = Color.white
+        static let selectedChipText = Color.white
+
+        // Tab bar
+        private static let tabBarLight = Color.white.opacity(0.72)
+        private static let tabBarDark = Color(hex: "0B1837").opacity(0.72)
+        private static let tabBarStrokeLight = Color.white.opacity(0.34)
+        private static let tabBarStrokeDark = Color.white.opacity(0.16)
+
+        // Chips
+        private static let chipLight = Color.white
+        private static let chipDark = Color(hex: "0B1837")
+        private static let chipStrokeLight = Color.white.opacity(0.2)
+        private static let chipStrokeDark = Color.white.opacity(0.16)
+        private static let chipShadowColor = Color(hex: "04112F").opacity(0.18)
+
+        // Card strokes
+        private static let cardStrokeLight = Color.white.opacity(0.0)
+        private static let cardStrokeDark = Color.white.opacity(0.0)
+
+        // Gradients
         private static func gradient(_ stops: [Color]) -> LinearGradient {
             LinearGradient(colors: stops, startPoint: .topLeading, endPoint: .bottomTrailing)
         }
 
-        static var midnight: Color { palette().midnight }
-        static var blueDepth: Color { palette().blueDepth }
-        static var azure: Color { palette().azure }
-        static var poolTeal: Color { palette().poolTeal }
-        static var accent: Color { palette().accent }
-        static var success: Color { palette().success }
-        static var warning: Color { palette().warning }
-        static var error: Color { palette().error }
-        static var background: Color { palette().background }
-        static var card: Color { palette().card }
-        static var textPrimary: Color { palette().textPrimary }
-        static var textSecondary: Color { palette().textSecondary }
-        static var backgroundDark: Color { palette().backgroundDark }
-        static var cardDark: Color { palette().cardDark }
-        static var textPrimaryDark: Color { palette().textPrimaryDark }
-        static var textSecondaryDark: Color { palette().textSecondaryDark }
-        static var glassStroke: Color { palette().glassStroke }
-        static var tealShadow: Color { palette().tealShadow }
-        static var heroStroke: Color { palette().heroStroke }
-        static var onPrimaryButton: Color { palette().quickActionIcon }
-        static var selectedChipText: Color { palette().selectedChipText }
+        static let headerGradient = gradient([Color(hex: "04112F"), Color(hex: "0B2E7A"), Color(hex: "1A67FF")])
+        static let accentGradient = gradient([Color(hex: "158CFF"), Color(hex: "29D2FF")])
+        static let ctaGradient = gradient([Color(hex: "0E4CD4"), Color(hex: "158CFF"), Color(hex: "29D2FF")])
+        static let aiGradient = gradient([Color(hex: "0C4DFF"), Color(hex: "2EC7FF")])
+        static let guestCardGradient = gradient([Color(hex: "1A67FF"), Color(hex: "158CFF")])
+        static let weatherCardGradient = gradient([Color(hex: "0B2E7A"), Color(hex: "1A67FF")])
+        static let missionCardGradient = gradient([Color(hex: "0B2E7A"), Color(hex: "158CFF")])
+        static let activeTabGradient = gradient([Color.white.opacity(0.85), Color(hex: "D8E7FF").opacity(0.86)])
 
-        static var headerGradient: LinearGradient { gradient(palette().headerStops) }
-        static var accentGradient: LinearGradient { gradient(palette().accentStops) }
-        static var ctaGradient: LinearGradient { gradient(palette().ctaStops) }
-        static var aiGradient: LinearGradient { gradient(palette().aiStops) }
-        static var guestCardGradient: LinearGradient { gradient(palette().guestStops) }
-        static var weatherCardGradient: LinearGradient { gradient(palette().weatherStops) }
-        static var missionCardGradient: LinearGradient { gradient(palette().missionStops) }
-        static var activeTabGradient: LinearGradient { gradient(palette().activeTabStops) }
-
+        // Adaptive helpers
         static func adaptiveBackground(_ scheme: ColorScheme) -> Color {
             scheme == .dark ? backgroundDark : background
         }
@@ -232,13 +83,11 @@ enum Theme {
         }
 
         static func tabBarSurface(_ scheme: ColorScheme) -> Color {
-            let current = palette()
-            return scheme == .dark ? current.tabBarDark : current.tabBarLight
+            scheme == .dark ? tabBarDark : tabBarLight
         }
 
         static func tabBarStroke(_ scheme: ColorScheme) -> Color {
-            let current = palette()
-            return scheme == .dark ? current.tabBarStrokeDark : current.tabBarStrokeLight
+            scheme == .dark ? tabBarStrokeDark : tabBarStrokeLight
         }
 
         static func tabBarShadow(_ scheme: ColorScheme) -> Color {
@@ -246,52 +95,33 @@ enum Theme {
         }
 
         static func activeTabStroke(_ scheme: ColorScheme) -> Color {
-            let current = palette()
-            if ThemeVariant.current == .variantB && scheme == .dark {
-                return Color.white.opacity(0.24)
-            }
-            return current.activeTabStroke
+            Color.white.opacity(0.9)
         }
 
         static func chipSurface(_ scheme: ColorScheme) -> Color {
-            let current = palette()
-            return scheme == .dark ? current.chipDark : current.chipLight
+            scheme == .dark ? chipDark : chipLight
         }
 
         static func chipStroke(_ scheme: ColorScheme) -> Color {
-            let current = palette()
-            return scheme == .dark ? current.chipStrokeDark : current.chipStrokeLight
+            scheme == .dark ? chipStrokeDark : chipStrokeLight
         }
 
         static func chipShadow(isSelected: Bool) -> Color {
-            let current = palette()
-            return current.chipShadow.opacity(isSelected ? 1.0 : 0.45)
+            chipShadowColor.opacity(isSelected ? 1.0 : 0.45)
         }
 
         static func cardStroke(_ scheme: ColorScheme) -> Color {
-            let current = palette()
-            return scheme == .dark ? current.cardStrokeDark : current.cardStrokeLight
+            scheme == .dark ? cardStrokeDark : cardStrokeLight
         }
     }
 
     // MARK: - Glass (Glassmorphism Presets)
 
     enum Glass {
-        static var cornerRadius: CGFloat {
-            ThemeVariant.current == .variantB ? Theme.Radii.lg : Theme.Radii.xl
-        }
-
-        static var borderOpacity: Double {
-            ThemeVariant.current == .variantB ? 0.18 : 0.25
-        }
-
-        static var shadowRadius: CGFloat {
-            ThemeVariant.current == .variantB ? 8 : 12
-        }
-
-        static var shadowY: CGFloat {
-            ThemeVariant.current == .variantB ? 4 : 6
-        }
+        static let cornerRadius: CGFloat = Theme.Radii.xl
+        static let borderOpacity: Double = 0.25
+        static let shadowRadius: CGFloat = 12
+        static let shadowY: CGFloat = 6
     }
 
     // MARK: - Typography
@@ -405,38 +235,20 @@ extension View {
             .themed(shadow: Theme.Shadows.sm)
     }
 
-    @ViewBuilder
     func glassCard() -> some View {
-        switch ThemeVariant.current {
-        case .variantA:
-            self
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Glass.cornerRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Glass.cornerRadius, style: .continuous)
-                        .stroke(.white.opacity(Theme.Glass.borderOpacity), lineWidth: 0.5)
-                )
-                .shadow(
-                    color: Theme.Colors.tealShadow,
-                    radius: Theme.Glass.shadowRadius,
-                    x: 0,
-                    y: Theme.Glass.shadowY
-                )
-        case .variantB:
-            self
-                .background(Theme.Colors.card)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Glass.cornerRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Glass.cornerRadius, style: .continuous)
-                        .stroke(Theme.Colors.cardStroke(.light), lineWidth: 0.8)
-                )
-                .shadow(
-                    color: Theme.Colors.midnight.opacity(0.08),
-                    radius: Theme.Glass.shadowRadius,
-                    x: 0,
-                    y: Theme.Glass.shadowY
-                )
-        }
+        self
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Glass.cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.Glass.cornerRadius, style: .continuous)
+                    .stroke(.white.opacity(Theme.Glass.borderOpacity), lineWidth: 0.5)
+            )
+            .shadow(
+                color: Theme.Colors.tealShadow,
+                radius: Theme.Glass.shadowRadius,
+                x: 0,
+                y: Theme.Glass.shadowY
+            )
     }
 
     func adaptiveCardStyle(_ scheme: ColorScheme) -> some View {

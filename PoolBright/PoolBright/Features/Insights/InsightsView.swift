@@ -815,33 +815,8 @@ private struct InsightPill: View {
     }
 }
 
-#Preview("Insights • Variant A") {
+#Preview("Insights") {
     let appState = AppState()
-    appState.themeVariant = .variantA
-    ThemeVariant.current = .variantA
-
-    return NavigationStack {
-        InsightsView(appState: appState)
-    }
-    .environment(appState)
-    .modelContainer(
-        for: [
-            Pool.self,
-            Reading.self,
-            MutationRecord.self,
-            ChemicalLog.self,
-            PoolNote.self,
-            TreatmentMission.self,
-            TreatmentMissionEvent.self
-        ],
-        inMemory: true
-    )
-}
-
-#Preview("Insights • Variant B") {
-    let appState = AppState()
-    appState.themeVariant = .variantB
-    ThemeVariant.current = .variantB
 
     return NavigationStack {
         InsightsView(appState: appState)
