@@ -13,6 +13,11 @@ struct PoolBrightApp: App {
         WindowGroup {
             ContentView()
                 .environment(appState)
+                .environment(AuthManager.shared)
+                .environment(EntitlementManager.shared)
+                .environment(SyncManager.shared)
+                .environment(NetworkMonitor.shared)
+                .environment(WeatherAutomationManager.shared)
                 .task {
                     if Self.isUITestMode {
                         configureForUITests()
@@ -23,12 +28,6 @@ struct PoolBrightApp: App {
                         isGuest: AuthManager.shared.isGuestMode
                     )
                     EntitlementManager.shared.start()
-                }
-                .onAppear {
-                    ThemeVariant.current = appState.themeVariant
-                }
-                .onChange(of: appState.themeVariant) { _, newVariant in
-                    ThemeVariant.current = newVariant
                 }
         }
         .modelContainer(

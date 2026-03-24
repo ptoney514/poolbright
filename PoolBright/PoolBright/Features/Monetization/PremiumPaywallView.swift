@@ -43,8 +43,8 @@ struct PremiumPaywallView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
     @FocusState private var isInviteCodeFocused: Bool
-    @State private var authManager = AuthManager.shared
-    @State private var entitlementManager = EntitlementManager.shared
+    @Environment(AuthManager.self) private var authManager
+    @Environment(EntitlementManager.self) private var entitlementManager
 
     @State private var inviteCodeDraft = ""
     @State private var isPresentingOfferCodeRedemption = false
@@ -715,4 +715,6 @@ private extension String {
 
 #Preview {
     PremiumPaywallView(context: .myPools)
+        .environment(AuthManager.shared)
+        .environment(EntitlementManager.shared)
 }

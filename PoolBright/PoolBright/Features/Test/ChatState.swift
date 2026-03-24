@@ -60,4 +60,16 @@ enum ChatState: String, CaseIterable {
         case .askFeedback: return nil
         }
     }
+
+    /// Maps the FSM state to a card page index for the swipeable test flow.
+    var cardPage: Int {
+        switch self {
+        case .idle, .askFC: return 0
+        case .askPH: return 1
+        case .askTA: return 2
+        case .askCYA: return 3
+        case .askClarity: return 4
+        case .generating, .showResults, .askFeedback: return 5
+        }
+    }
 }

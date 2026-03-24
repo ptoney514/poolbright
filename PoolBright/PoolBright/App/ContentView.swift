@@ -6,7 +6,7 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @State private var isShowingSplash = true
-    @State private var networkMonitor = NetworkMonitor.shared
+    @Environment(NetworkMonitor.self) private var networkMonitor
 
     var body: some View {
         ZStack {
@@ -37,7 +37,7 @@ struct ContentView: View {
                 withAnimation { isShowingSplash = false }
                 return
             }
-            try? await Task.sleep(nanoseconds: 1_700_000_000)
+            try? await Task.sleep(for: .seconds(1.7))
             withAnimation(.easeOut(duration: 0.45)) {
                 isShowingSplash = false
             }
@@ -66,7 +66,7 @@ struct ContentView: View {
                 await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
             }
         }
-        .onAppear {
+        .task {
             ObservabilityService.shared.setUserContext(
                 userId: AuthManager.shared.currentUserId,
                 isGuest: AuthManager.shared.isGuestMode
@@ -75,13 +75,11 @@ struct ContentView: View {
             if PoolBrightApp.isUITestMode {
                 seedUITestDataIfNeeded()
             }
-            Task {
-                await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
-                await CloudHydrationService.shared.hydrateIfNeeded(
-                    modelContext: modelContext,
-                    userId: AuthManager.shared.currentUserId
-                )
-            }
+            await SyncManager.shared.syncPendingMutations(modelContext: modelContext)
+            await CloudHydrationService.shared.hydrateIfNeeded(
+                modelContext: modelContext,
+                userId: AuthManager.shared.currentUserId
+            )
         }
     }
 
@@ -134,4 +132,9 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .environment(AppState())
+        .environment(AuthManager.shared)
+        .environment(EntitlementManager.shared)
+        .environment(SyncManager.shared)
+        .environment(NetworkMonitor.shared)
+        .environment(WeatherAutomationManager.shared)
 }

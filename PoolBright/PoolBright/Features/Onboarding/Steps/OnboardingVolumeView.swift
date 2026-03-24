@@ -18,7 +18,7 @@ struct OnboardingVolumeView: View {
                     .foregroundStyle(Theme.Colors.poolTeal)
 
                 Text(isSpa ? "Water Volume" : "Pool Volume")
-                    .font(Theme.Typography.title)
+                    .font(Theme.Typography.largeTitle)
                     .foregroundStyle(Theme.Colors.textPrimary)
 
                 Text("We use this to calculate exact chemical dosages. An estimate is fine to start.")

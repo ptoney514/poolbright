@@ -1,89 +1,111 @@
 import SwiftUI
 
-/// Horizontal weather chips showing current conditions
+/// Full-width weather impact card replacing the old horizontal emoji chips
 struct WeatherStripView: View {
     let weather: WeatherSnapshot?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let weather {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Theme.Spacing.xs) {
-                    weatherChip(
-                        emoji: uvEmoji(for: weather.uvIndex),
-                        value: "\(weather.uvIndex)",
-                        label: "UV"
-                    )
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Text("Weather Impact")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
 
-                    weatherChip(
-                        emoji: tempEmoji(for: weather.tempF),
-                        value: "\(Int(weather.tempF))\u{00B0}",
-                        label: "Temp"
-                    )
+                Spacer()
 
-                    if let rain = weather.rainLast7Days {
-                        weatherChip(
-                            emoji: "\u{1F327}\u{FE0F}",
-                            value: String(format: "%.1f\"", rain),
-                            label: "7d rain"
-                        )
-                    }
-
-                    if let wind = weather.windSpeed {
-                        weatherChip(
-                            emoji: "\u{1F4A8}",
-                            value: "\(Int(wind))",
-                            label: "mph"
-                        )
-                    }
+                if weather != nil {
+                    Text("Live")
+                        .font(Theme.Typography.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Colors.poolTeal)
+                        .padding(.horizontal, Theme.Spacing.xs)
+                        .padding(.vertical, Theme.Spacing.xxxs)
+                        .background(Theme.Colors.poolTeal.opacity(0.12), in: Capsule())
                 }
-                .padding(.horizontal, Theme.Spacing.xxs)
+            }
+
+            if let weather {
+                HStack(alignment: .center, spacing: Theme.Spacing.md) {
+                    Image(systemName: weatherSymbol(for: weather))
+                        .font(.system(size: 32, weight: .medium))
+                        .foregroundStyle(Theme.Colors.poolTeal)
+                        .symbolEffect(
+                            .pulse,
+                            options: .repeating,
+                            isActive: !reduceMotion
+                        )
+                        .frame(width: 44)
+
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("\(Int(weather.tempF.rounded()))\u{00B0}F")
+                            .font(Theme.Typography.title3)
+                            .foregroundStyle(Theme.Colors.adaptiveTextPrimary(colorScheme))
+
+                        HStack(spacing: Theme.Spacing.sm) {
+                            Label("UV \(weather.uvIndex)", systemImage: "sun.max.fill")
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                            Label("\(Int(weather.humidity.rounded()))%", systemImage: "humidity.fill")
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                            if let wind = weather.windSpeed {
+                                Label("\(Int(wind)) mph", systemImage: "wind")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                            }
+                        }
+                    }
+
+                    Spacer(minLength: 0)
+                }
+            } else {
+                HStack(spacing: Theme.Spacing.sm) {
+                    Image(systemName: "cloud.fill")
+                        .font(.system(size: 24))
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+
+                    Text("Weather data unavailable. Add a location to your pool for live conditions.")
+                        .font(Theme.Typography.footnote)
+                        .foregroundStyle(Theme.Colors.adaptiveTextSecondary(colorScheme))
+                }
             }
         }
+        .padding(Theme.Spacing.md)
+        .adaptiveCardStyle(colorScheme)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Weather impact")
+        .accessibilityValue(weatherAccessibilityValue)
     }
 
-    // MARK: - Chip
+    // MARK: - Weather Symbol
 
-    private func weatherChip(emoji: String, value: String, label: String) -> some View {
-        HStack(spacing: 6) {
-            Text(emoji)
-                .font(.system(size: 14))
-
-            Text(value)
-                .font(.system(size: 13, weight: .bold, design: .monospaced))
-                .foregroundStyle(Theme.V7.textPrimary(colorScheme))
-
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.V7.textTertiary(colorScheme))
+    private func weatherSymbol(for snapshot: WeatherSnapshot) -> String {
+        if snapshot.uvIndex >= 8 {
+            return "sun.max.fill"
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Theme.V7.cardBackground(colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.sm, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radii.sm, style: .continuous)
-                .stroke(Theme.V7.cardBorder(colorScheme), lineWidth: 0.5)
-        )
+        if let rain = snapshot.rainLast7Days, rain > 0.5 {
+            return "cloud.rain.fill"
+        }
+        if let wind = snapshot.windSpeed, wind > 20 {
+            return "wind"
+        }
+        if snapshot.tempF > 90 {
+            return "thermometer.sun.fill"
+        }
+        if snapshot.humidity > 80 {
+            return "humidity.fill"
+        }
+        return "sun.max.fill"
     }
 
-    // MARK: - Emoji Helpers
-
-    private func uvEmoji(for index: Int) -> String {
-        switch index {
-        case 0...2: "\u{2600}\u{FE0F}"
-        case 3...5: "\u{1F324}\u{FE0F}"
-        case 6...7: "\u{2600}\u{FE0F}"
-        default: "\u{1F525}"
+    private var weatherAccessibilityValue: String {
+        guard let weather else {
+            return "Weather data unavailable"
         }
-    }
-
-    private func tempEmoji(for tempF: Double) -> String {
-        switch tempF {
-        case ..<60: "\u{1F976}"
-        case 60..<80: "\u{1F321}\u{FE0F}"
-        case 80..<95: "\u{2600}\u{FE0F}"
-        default: "\u{1F525}"
-        }
+        return "\(Int(weather.tempF.rounded())) degrees. UV index \(weather.uvIndex). Humidity \(Int(weather.humidity.rounded())) percent."
     }
 }

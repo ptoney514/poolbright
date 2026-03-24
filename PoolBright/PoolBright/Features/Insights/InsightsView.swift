@@ -9,8 +9,7 @@ struct InsightsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedWindow: InsightsWindow = .thirtyDays
     @State private var selectedMetric: ChartMetric = .fc
-    @State private var weatherService = WeatherService()
-    @State private var weatherAlerts: [WeatherAlert] = []
+    @State private var weatherManager = WeatherStateManager()
     @State private var activeMission: TreatmentMission?
     @State private var recentMissionEvents: [TreatmentMissionEvent] = []
     @State private var appeared = false
@@ -89,7 +88,7 @@ struct InsightsView: View {
         }
         .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
+        .task(id: appState.currentPool?.id) {
             if reduceMotion {
                 appeared = true
             } else {
@@ -97,11 +96,11 @@ struct InsightsView: View {
                     appeared = true
                 }
             }
-            refreshWeather(for: appState.currentPool)
-            refreshMissionSnapshot()
-        }
-        .onChange(of: appState.currentPool?.id) { _, _ in
-            refreshWeather(for: appState.currentPool)
+            weatherManager.refresh(
+                for: appState.currentPool,
+                currentPoolID: appState.currentPool?.id,
+                in: modelContext
+            )
             refreshMissionSnapshot()
         }
         .onChange(of: selectedWindow) { _, _ in
@@ -258,7 +257,7 @@ struct InsightsView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     ForEach(recentMissionEvents.prefix(2), id: \.id) { event in
                         HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-                            Image(systemName: missionEventIcon(event.kind))
+                            Image(systemName: MissionRepository.eventIcon(event.kind))
                                 .foregroundStyle(.white.opacity(0.86))
                                 .font(.caption)
                             VStack(alignment: .leading, spacing: Theme.Spacing.xxxs) {
@@ -439,9 +438,9 @@ struct InsightsView: View {
                     Spacer()
                 }
 
-                if !weatherAlerts.isEmpty {
+                if !weatherManager.weatherAlerts.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                        ForEach(weatherAlerts.prefix(2), id: \.title) { alert in
+                        ForEach(weatherManager.weatherAlerts.prefix(2), id: \.title) { alert in
                             HStack(alignment: .top, spacing: Theme.Spacing.xs) {
                                 Image(systemName: alert.icon)
                                     .foregroundStyle(alert.severity == .warning ? Theme.Colors.warning : Theme.Colors.poolTeal)
@@ -574,10 +573,7 @@ struct InsightsView: View {
     // MARK: - Weather
 
     private var displayWeather: (conditions: WeatherConditions, isLive: Bool)? {
-        if let pool,
-           let latitude = pool.locationLat,
-           let longitude = pool.locationLon,
-           let live = weatherService.liveConditions(for: latitude, longitude: longitude) {
+        if let live = weatherManager.liveConditions(for: pool) {
             return (live, true)
         }
 
@@ -591,71 +587,12 @@ struct InsightsView: View {
             context: .insights,
             hasPool: hasPool,
             hasCoordinates: hasCoordinates,
-            lastError: weatherService.lastError
+            lastError: weatherManager.lastError
         )
     }
 
     private var weatherDiagnosticDetails: String? {
-        weatherService.diagnosticDetailsForDisplay
-    }
-
-    private func refreshWeather(for pool: Pool?) {
-        guard let pool else {
-            weatherService.clearCachedConditions()
-            weatherAlerts = []
-            return
-        }
-
-        let zip = pool.locationZip.trimmingCharacters(in: .whitespacesAndNewlines)
-        let city = pool.locationCity.trimmingCharacters(in: .whitespacesAndNewlines)
-        let state = pool.locationState.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard let latitude = pool.locationLat, let longitude = pool.locationLon else {
-            weatherService.clearCachedConditions()
-
-            let hasLocationInput = !zip.isEmpty || !city.isEmpty || !state.isEmpty
-            guard hasLocationInput else {
-                weatherAlerts = []
-                return
-            }
-
-            let poolID = pool.id
-            Task { @MainActor in
-                guard appState.currentPool?.id == poolID else { return }
-
-                if let geocoded = await GeocodingService.shared.geocode(zip: zip, city: city, state: state) {
-                    pool.locationLat = geocoded.latitude
-                    pool.locationLon = geocoded.longitude
-                    pool.updatedAt = Date()
-                    try? modelContext.save()
-
-                    await weatherService.fetchWeather(latitude: geocoded.latitude, longitude: geocoded.longitude)
-                    guard appState.currentPool?.id == poolID else { return }
-
-                    if let current = weatherService.liveConditions(for: geocoded.latitude, longitude: geocoded.longitude) {
-                        weatherAlerts = WeatherAdvisor.evaluate(current)
-                    } else {
-                        weatherAlerts = []
-                    }
-                } else {
-                    weatherAlerts = []
-                }
-            }
-            return
-        }
-
-        let poolID = pool.id
-        Task { @MainActor in
-            await weatherService.fetchWeather(latitude: latitude, longitude: longitude)
-
-            guard appState.currentPool?.id == poolID else { return }
-
-            if let current = weatherService.liveConditions(for: latitude, longitude: longitude) {
-                weatherAlerts = WeatherAdvisor.evaluate(current)
-            } else {
-                weatherAlerts = []
-            }
-        }
+        weatherManager.diagnosticDetailsForDisplay
     }
 
     private func weatherSymbol(for condition: WeatherConditionType) -> String {
@@ -678,47 +615,13 @@ struct InsightsView: View {
             return
         }
 
-        let poolId = pool.id
-        let slamRaw = TreatmentMissionType.slam.rawValue
-        let activeRaw = TreatmentMissionStatus.active.rawValue
-        let missionDescriptor = FetchDescriptor<TreatmentMission>(
-            predicate: #Predicate { mission in
-                mission.poolId == poolId &&
-                mission.typeRaw == slamRaw &&
-                mission.statusRaw == activeRaw
-            },
-            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
-        )
-
-        activeMission = (try? modelContext.fetch(missionDescriptor))?.first
+        activeMission = MissionRepository.fetchActiveMission(for: pool, in: modelContext)
         guard let mission = activeMission else {
             recentMissionEvents = []
             return
         }
 
-        let eventDescriptor = FetchDescriptor<TreatmentMissionEvent>(
-            predicate: #Predicate { event in
-                event.poolId == poolId
-            },
-            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-        )
-
-        let poolEvents = (try? modelContext.fetch(eventDescriptor)) ?? []
-        recentMissionEvents = poolEvents
-            .filter { $0.mission?.id == mission.id }
-            .prefix(4)
-            .map { $0 }
-    }
-
-    private func missionEventIcon(_ kind: MissionEventKind) -> String {
-        switch kind {
-        case .missionStarted: "flag.fill"
-        case .testLogged: "testtube.2"
-        case .chemicalAdded: "drop.fill"
-        case .note: "note.text"
-        case .phaseAdvanced: "arrow.triangle.2.circlepath"
-        case .missionCompleted: "checkmark.seal.fill"
-        }
+        recentMissionEvents = MissionRepository.fetchRecentEvents(for: mission, in: modelContext, limit: 4)
     }
 }
 
@@ -815,33 +718,8 @@ private struct InsightPill: View {
     }
 }
 
-#Preview("Insights • Variant A") {
+#Preview("Insights") {
     let appState = AppState()
-    appState.themeVariant = .variantA
-    ThemeVariant.current = .variantA
-
-    return NavigationStack {
-        InsightsView(appState: appState)
-    }
-    .environment(appState)
-    .modelContainer(
-        for: [
-            Pool.self,
-            Reading.self,
-            MutationRecord.self,
-            ChemicalLog.self,
-            PoolNote.self,
-            TreatmentMission.self,
-            TreatmentMissionEvent.self
-        ],
-        inMemory: true
-    )
-}
-
-#Preview("Insights • Variant B") {
-    let appState = AppState()
-    appState.themeVariant = .variantB
-    ThemeVariant.current = .variantB
 
     return NavigationStack {
         InsightsView(appState: appState)

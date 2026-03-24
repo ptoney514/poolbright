@@ -6,11 +6,10 @@ enum RootAppFlow {
     case main
 }
 
-enum Tab: String, CaseIterable, Identifiable {
+enum AppTab: String, CaseIterable, Identifiable {
     case home
     case test
-    case insights
-    case myPools
+    case more
 
     var id: Self { self }
 
@@ -18,8 +17,7 @@ enum Tab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Home"
         case .test: "Test"
-        case .insights: "Insights"
-        case .myPools: "My Pools"
+        case .more: "More"
         }
     }
 
@@ -27,8 +25,7 @@ enum Tab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house"
         case .test: "testtube.2"
-        case .insights: "chart.line.uptrend.xyaxis"
-        case .myPools: "square.stack.3d.down.forward"
+        case .more: "ellipsis.circle"
         }
     }
 
@@ -36,8 +33,7 @@ enum Tab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house.fill"
         case .test: "testtube.2"
-        case .insights: "chart.line.uptrend.xyaxis"
-        case .myPools: "square.stack.3d.down.forward.fill"
+        case .more: "ellipsis.circle.fill"
         }
     }
 }
@@ -45,6 +41,12 @@ enum Tab: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class AppState {
+    // NOTE: @AppStorage cannot be used inside @Observable classes. @AppStorage is a
+    // property wrapper designed for SwiftUI views and ObservableObject. With @Observable,
+    // the macro generates its own storage/observation tracking that conflicts with
+    // @AppStorage. The access/withMutation pattern is the correct approach for
+    // UserDefaults-backed properties in @Observable classes.
+
     var hasAuthenticated: Bool {
         get {
             access(keyPath: \.hasAuthenticated)
@@ -69,19 +71,8 @@ final class AppState {
         }
     }
 
-    var selectedTab: Tab = .home
+    var selectedTab: AppTab = .home
     var currentPool: Pool?
-    var themeVariant: ThemeVariant {
-        get {
-            access(keyPath: \.themeVariant)
-            return ThemeVariant.current
-        }
-        set {
-            withMutation(keyPath: \.themeVariant) {
-                ThemeVariant.current = newValue
-            }
-        }
-    }
 
     var rootFlow: RootAppFlow {
         if !hasCompletedOnboarding {

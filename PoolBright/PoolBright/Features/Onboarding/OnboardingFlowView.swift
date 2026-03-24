@@ -9,7 +9,7 @@ struct OnboardingFlowView: View {
     @State private var currentStep = 0
     @State private var isFinishing = false
 
-    private let totalSteps = 7
+    private let totalSteps = 3
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,24 +19,26 @@ struct OnboardingFlowView: View {
                 .padding(.top, Theme.Spacing.sm)
 
             // Step content
-            TabView(selection: $currentStep) {
-                OnboardingWelcomeView(viewModel: viewModel)
-                    .tag(0)
-                OnboardingNameView(viewModel: viewModel)
-                    .tag(1)
-                OnboardingPoolTypeView(viewModel: viewModel)
-                    .tag(2)
-                OnboardingSurfaceView(viewModel: viewModel)
-                    .tag(3)
-                OnboardingSanitizerView(viewModel: viewModel)
-                    .tag(4)
-                OnboardingVolumeView(viewModel: viewModel)
-                    .tag(5)
-                OnboardingLocationView(viewModel: viewModel)
-                    .tag(6)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    OnboardingWelcomeView(viewModel: viewModel)
+                        .id(0)
+                        .containerRelativeFrame(.horizontal)
+                    OnboardingPoolSetupView(viewModel: viewModel)
+                        .id(1)
+                        .containerRelativeFrame(.horizontal)
+                    OnboardingVolumeView(viewModel: viewModel)
+                        .id(2)
+                        .containerRelativeFrame(.horizontal)
+                }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentStep)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: Binding(
+                get: { Optional(currentStep) },
+                set: { if let val = $0 { currentStep = val } }
+            ))
+            .scrollDisabled(true)
+            .scrollIndicators(.hidden)
 
             // Navigation buttons
             HStack(spacing: Theme.Spacing.md) {
