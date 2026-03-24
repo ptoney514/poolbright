@@ -6,6 +6,7 @@ struct MainTabView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
     @State private var homePath = NavigationPath()
+    @State private var testViewModel: TestChatViewModel?
 
     var body: some View {
         @Bindable var appState = appState
@@ -34,8 +35,8 @@ struct MainTabView: View {
 
             Tab("Test", systemImage: "testtube.2", value: .test) {
                 NavigationStack {
-                    if let pool = appState.currentPool {
-                        TestChatView(vm: TestChatViewModel(pool: pool, modelContext: modelContext))
+                    if let vm = testViewModel {
+                        TestChatView(vm: vm)
                     } else {
                         EmptyStateView(
                             icon: "bubble.left.and.bubble.right.fill",
@@ -67,6 +68,24 @@ struct MainTabView: View {
                     appState.currentPool = pool
                 }
             }
+            if let pool = appState.currentPool, testViewModel == nil {
+                let vm = TestChatViewModel(pool: pool)
+                vm.configure(modelContext: modelContext)
+                testViewModel = vm
+            }
+        }
+        .onChange(of: appState.currentPool?.id) {
+            if let pool = appState.currentPool {
+                if let vm = testViewModel {
+                    vm.updatePool(pool)
+                } else {
+                    let vm = TestChatViewModel(pool: pool)
+                    vm.configure(modelContext: modelContext)
+                    testViewModel = vm
+                }
+            } else {
+                testViewModel = nil
+            }
         }
     }
 }
@@ -76,6 +95,11 @@ struct MainTabView: View {
 
     return MainTabView()
         .environment(appState)
+        .environment(AuthManager.shared)
+        .environment(EntitlementManager.shared)
+        .environment(SyncManager.shared)
+        .environment(NetworkMonitor.shared)
+        .environment(WeatherAutomationManager.shared)
         .modelContainer(
             for: [
                 Pool.self,

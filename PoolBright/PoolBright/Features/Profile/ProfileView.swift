@@ -12,8 +12,8 @@ struct ProfileView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isDisplayNameFocused: Bool
 
-    @State private var authManager = AuthManager.shared
-    @State private var entitlementManager = EntitlementManager.shared
+    @Environment(AuthManager.self) private var authManager
+    @Environment(EntitlementManager.self) private var entitlementManager
     @State private var displayNameDraft = ""
     @State private var isSavingDisplayName = false
     @State private var bannerMessage: String?
@@ -492,4 +492,6 @@ private enum ActionButtonStyle {
             onDeleteAccount: {}
         )
     }
+    .environment(AuthManager.shared)
+    .environment(EntitlementManager.shared)
 }

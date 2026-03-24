@@ -41,6 +41,12 @@ enum AppTab: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class AppState {
+    // NOTE: @AppStorage cannot be used inside @Observable classes. @AppStorage is a
+    // property wrapper designed for SwiftUI views and ObservableObject. With @Observable,
+    // the macro generates its own storage/observation tracking that conflicts with
+    // @AppStorage. The access/withMutation pattern is the correct approach for
+    // UserDefaults-backed properties in @Observable classes.
+
     var hasAuthenticated: Bool {
         get {
             access(keyPath: \.hasAuthenticated)

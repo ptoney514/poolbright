@@ -6,7 +6,7 @@ struct HomeView: View {
     @Binding var homePath: NavigationPath
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HomeViewModel()
-    @State private var weatherService = WeatherService()
+    @State private var weatherManager = WeatherStateManager()
     @State private var appeared = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,7 +35,7 @@ struct HomeView: View {
                         )
                         .staggeredAppear(index: 1, appeared: appeared)
 
-                        WeatherStripView(weather: viewModel.weatherSnapshot)
+                        WeatherStripView(weather: weatherManager.weatherSnapshot)
                             .staggeredAppear(index: 2, appeared: appeared)
 
                         ctaButton
@@ -50,14 +50,14 @@ struct HomeView: View {
             .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
         }
         .ignoresSafeArea(edges: .top)
-        .onChange(of: appState.currentPool) { _, newPool in
-            viewModel.pool = newPool
-            refreshWeather(for: newPool)
-        }
-        .onAppear {
+        .task(id: appState.currentPool?.id) {
             viewModel.pool = appState.currentPool
             viewModel.computeStreak()
-            refreshWeather(for: appState.currentPool)
+            weatherManager.refresh(
+                for: appState.currentPool,
+                currentPoolID: appState.currentPool?.id,
+                in: modelContext
+            )
 
             if reduceMotion {
                 appeared = true
@@ -115,55 +115,6 @@ struct HomeView: View {
         .accessibilityHint("Opens the water testing flow")
     }
 
-    // MARK: - Weather
-
-    private func refreshWeather(for pool: Pool?) {
-        guard let pool else {
-            weatherService.clearCachedConditions()
-            return
-        }
-
-        let zip = pool.locationZip.trimmingCharacters(in: .whitespacesAndNewlines)
-        let city = pool.locationCity.trimmingCharacters(in: .whitespacesAndNewlines)
-        let state = pool.locationState.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard let latitude = pool.locationLat, let longitude = pool.locationLon else {
-            weatherService.clearCachedConditions()
-
-            let hasLocationInput = !zip.isEmpty || !city.isEmpty || !state.isEmpty
-            guard hasLocationInput else { return }
-
-            let poolID = pool.id
-            Task { @MainActor in
-                guard appState.currentPool?.id == poolID else { return }
-
-                if let geocoded = await GeocodingService.shared.geocode(zip: zip, city: city, state: state) {
-                    pool.locationLat = geocoded.latitude
-                    pool.locationLon = geocoded.longitude
-                    pool.updatedAt = Date()
-                    try? modelContext.save()
-
-                    await weatherService.fetchWeather(latitude: geocoded.latitude, longitude: geocoded.longitude)
-                    guard appState.currentPool?.id == poolID else { return }
-
-                    if let current = weatherService.liveConditions(for: geocoded.latitude, longitude: geocoded.longitude) {
-                        viewModel.weatherSnapshot = current.toWeatherSnapshot()
-                    }
-                }
-            }
-            return
-        }
-
-        let poolID = pool.id
-        Task { @MainActor in
-            await weatherService.fetchWeather(latitude: latitude, longitude: longitude)
-            guard appState.currentPool?.id == poolID else { return }
-
-            if let current = weatherService.liveConditions(for: latitude, longitude: longitude) {
-                viewModel.weatherSnapshot = current.toWeatherSnapshot()
-            }
-        }
-    }
 }
 
 #Preview("Home") {

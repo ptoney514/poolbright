@@ -13,6 +13,11 @@ struct PoolBrightApp: App {
         WindowGroup {
             ContentView()
                 .environment(appState)
+                .environment(AuthManager.shared)
+                .environment(EntitlementManager.shared)
+                .environment(SyncManager.shared)
+                .environment(NetworkMonitor.shared)
+                .environment(WeatherAutomationManager.shared)
                 .task {
                     if Self.isUITestMode {
                         configureForUITests()

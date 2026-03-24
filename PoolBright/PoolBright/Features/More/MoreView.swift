@@ -5,7 +5,7 @@ struct MoreView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var entitlementManager = EntitlementManager.shared
+    @Environment(EntitlementManager.self) private var entitlementManager
     @State private var showingPaywall = false
     @State private var showingAuthSheet = false
     @State private var appeared = false

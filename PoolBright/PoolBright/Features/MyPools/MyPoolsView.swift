@@ -20,10 +20,10 @@ struct MyPoolsView: View {
     @State private var isDeletingAccount = false
     @State private var deleteAccountError: String?
     @State private var restorePurchasesMessage: String?
-    @State private var entitlementManager = EntitlementManager.shared
-    @State private var weatherAutomationManager = WeatherAutomationManager.shared
-    @State private var syncManager = SyncManager.shared
-    @State private var networkMonitor = NetworkMonitor.shared
+    @Environment(EntitlementManager.self) private var entitlementManager
+    @Environment(WeatherAutomationManager.self) private var weatherAutomationManager
+    @Environment(SyncManager.self) private var syncManager
+    @Environment(NetworkMonitor.self) private var networkMonitor
 
     var body: some View {
         ScrollView {
@@ -1603,6 +1603,11 @@ private struct WaterBodyEditorSheet: View {
         MyPoolsView(appState: appState)
     }
     .environment(appState)
+    .environment(AuthManager.shared)
+    .environment(EntitlementManager.shared)
+    .environment(SyncManager.shared)
+    .environment(NetworkMonitor.shared)
+    .environment(WeatherAutomationManager.shared)
     .modelContainer(
         for: [
             Pool.self,

@@ -10,7 +10,7 @@ struct TestResultsCard: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedRating: Int?
     @State private var appeared = false
-    @State private var entitlementManager = EntitlementManager.shared
+    @Environment(EntitlementManager.self) private var entitlementManager
     @State private var showingPaywall = false
 
     var body: some View {

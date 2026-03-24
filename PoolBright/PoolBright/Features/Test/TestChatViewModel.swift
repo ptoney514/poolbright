@@ -64,12 +64,26 @@ final class TestChatViewModel {
 
     // MARK: - Dependencies
 
-    private let pool: Pool
-    private let modelContext: ModelContext
+    private(set) var pool: Pool
+    /// Set by the hosting view via `configure(modelContext:)`.
+    private var modelContext: ModelContext?
 
-    init(pool: Pool, modelContext: ModelContext) {
+    init(pool: Pool) {
         self.pool = pool
+    }
+
+    /// Call from the view to inject the environment model context.
+    func configure(modelContext: ModelContext) {
+        guard self.modelContext == nil else { return }
         self.modelContext = modelContext
+        refreshMissionState()
+    }
+
+    /// Update the pool when the user switches pools.
+    func updatePool(_ pool: Pool) {
+        guard pool.id != self.pool.id else { return }
+        self.pool = pool
+        startCardFlow()
         refreshMissionState()
     }
 
@@ -203,7 +217,7 @@ final class TestChatViewModel {
     }
 
     func logMissionChemicalAdded() {
-        guard let mission = activeSlamMission else { return }
+        guard let modelContext, let mission = activeSlamMission else { return }
         recordMissionEvent(
             mission: mission,
             kind: .chemicalAdded,
@@ -224,7 +238,7 @@ final class TestChatViewModel {
     }
 
     func completeMissionFromTest() {
-        guard let mission = activeSlamMission else { return }
+        guard let modelContext, let mission = activeSlamMission else { return }
         mission.status = .completed
         mission.phase = .complete
         mission.completedAt = Date()
@@ -368,6 +382,7 @@ final class TestChatViewModel {
     // MARK: - Generation
 
     private func generate() {
+        guard let modelContext else { return }
         Task {
             try await Task.sleep(for: .seconds(1.5))
 
@@ -448,6 +463,7 @@ final class TestChatViewModel {
     // MARK: - Feedback
 
     private func saveFeedback() {
+        guard let modelContext else { return }
         guard let latest = pool.readings.sorted(by: { $0.createdAt > $1.createdAt }).first else { return }
         latest.userRating = userRating
         latest.userFeedback = userFeedback
@@ -489,47 +505,26 @@ final class TestChatViewModel {
     // MARK: - Mission Lifecycle
 
     private func refreshMissionState() {
-        let poolId = pool.id
-        let slamRaw = TreatmentMissionType.slam.rawValue
-        let activeRaw = TreatmentMissionStatus.active.rawValue
+        guard let modelContext else { return }
 
-        let descriptor = FetchDescriptor<TreatmentMission>(
-            predicate: #Predicate { mission in
-                mission.poolId == poolId &&
-                mission.typeRaw == slamRaw &&
-                mission.statusRaw == activeRaw
-            },
-            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
-        )
-
-        activeSlamMission = (try? modelContext.fetch(descriptor))?.first
+        activeSlamMission = MissionRepository.fetchActiveMission(for: pool, in: modelContext)
 
         guard let mission = activeSlamMission else {
             missionEvents = []
             return
         }
 
-        let eventDescriptor = FetchDescriptor<TreatmentMissionEvent>(
-            predicate: #Predicate { event in
-                event.poolId == poolId
-            },
-            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
-        )
-
-        let allPoolEvents = (try? modelContext.fetch(eventDescriptor)) ?? []
-        missionEvents = allPoolEvents
-            .filter { $0.mission?.id == mission.id }
-            .prefix(6)
-            .map { $0 }
+        missionEvents = MissionRepository.fetchRecentEvents(for: mission, in: modelContext, limit: 6)
     }
 
     private func updateMissionStateAfterReading(reading: Reading, output: DosageOutput) {
+        guard let modelContext else { return }
         let shouldActivateSLAM =
             reading.waterClarity == .green ||
             output.summary.localizedCaseInsensitiveContains("slam")
 
         if shouldActivateSLAM {
-            let mission = ensureActiveSLAMMission(using: output)
+            let mission = ensureActiveSLAMMission(using: output, modelContext: modelContext)
             mission.phase = reading.waterClarity == .green ? .shock : .hold
             mission.summary = "Aggressive oxidation plan active. Maintain shock FC level and retest frequently."
             mission.aiCoachMessage = "Stay consistent with shock dosing and circulation. Aim for clearer water on each checkpoint."
@@ -597,7 +592,7 @@ final class TestChatViewModel {
         refreshMissionState()
     }
 
-    private func ensureActiveSLAMMission(using output: DosageOutput) -> TreatmentMission {
+    private func ensureActiveSLAMMission(using output: DosageOutput, modelContext: ModelContext) -> TreatmentMission {
         if let activeSlamMission {
             return activeSlamMission
         }
@@ -636,6 +631,7 @@ final class TestChatViewModel {
         readingId: UUID? = nil,
         dueAt: Date? = nil
     ) {
+        guard let modelContext else { return }
         let event = TreatmentMissionEvent(
             mission: mission,
             poolId: pool.id,
