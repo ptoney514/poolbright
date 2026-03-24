@@ -284,6 +284,7 @@ struct MoreView: View {
     private func signOut() {
         Task {
             await AuthManager.shared.signOut()
+            appState.currentPool = nil
             appState.hasAuthenticated = false
         }
     }
@@ -291,6 +292,7 @@ struct MoreView: View {
     private func deleteAccount() {
         Task {
             try? await AuthManager.shared.deleteAccount()
+            appState.currentPool = nil
             appState.hasAuthenticated = false
             appState.hasCompletedOnboarding = false
         }

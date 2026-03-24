@@ -98,7 +98,7 @@ struct TestChatView: View {
             }
         }
         .onAppear {
-            if vm.currentPage == nil || vm.currentPage == 0 {
+            if vm.currentPage == nil {
                 vm.startCardFlow()
             }
         }

@@ -383,7 +383,7 @@ final class TestChatViewModel {
 
     private func generate() {
         guard let modelContext else { return }
-        Task {
+        Task { @MainActor in
             try await Task.sleep(for: .seconds(1.5))
 
             let reading = Reading(

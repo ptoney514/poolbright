@@ -11,8 +11,6 @@ struct HomeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let tabBarClearance: CGFloat = 86
-
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
@@ -44,7 +42,7 @@ struct HomeView: View {
                     .padding(.horizontal, Theme.Spacing.md)
                     .offset(y: -32)
                 }
-                .padding(.bottom, tabBarClearance + Theme.Spacing.lg)
+                .padding(.bottom, Theme.Spacing.lg)
             }
             .scrollIndicators(.hidden)
             .background(Theme.Colors.adaptiveBackground(colorScheme).ignoresSafeArea())
