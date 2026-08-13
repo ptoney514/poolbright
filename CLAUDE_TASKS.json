@@ -1,0 +1,352 @@
+[
+  {
+    "id": "T-001",
+    "title": "Create v7 core enums and value types",
+    "description": "Add repo-native core types for v7 without disturbing the existing aggregate Reading model. Create ChemicalType, AdjustDirection, EvaluationLevel, FeedbackTag, WeatherSnapshot, Product, DosingResult, EvaluationResult, and related lightweight structs/enums.",
+    "dependsOn": [],
+    "files": [
+      "PoolBright/PoolBright/Core/Models/ChemicalType.swift",
+      "PoolBright/PoolBright/Core/Models/WeatherSnapshot.swift",
+      "PoolBright/PoolBright/Core/Models/Product.swift",
+      "PoolBright/PoolBright/Core/Engine/ChemicalEvaluationTypes.swift"
+    ]
+  },
+  {
+    "id": "T-002",
+    "title": "Extend Reading and ChemicalLog for v7 metadata",
+    "description": "Update the existing SwiftData models instead of introducing a parallel session/addition schema. Add optional v7 fields to Reading and ChemicalLog, keeping migration risk low and preserving existing callers.",
+    "dependsOn": [
+      "T-001"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Models/Reading.swift",
+      "PoolBright/PoolBright/Core/Models/ChemicalLog.swift"
+    ]
+  },
+  {
+    "id": "T-003",
+    "title": "Build product catalog and dosing calculator",
+    "description": "Create a static product catalog and a pure dosing calculator for FC, pH, alkalinity, and CYA products. The calculator should support wrong-direction guards, alternative units, pool-volume scaling, and explanatory notes.",
+    "dependsOn": [
+      "T-001"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Engine/ProductCatalog.swift",
+      "PoolBright/PoolBright/Core/Engine/DosingCalculator.swift"
+    ]
+  },
+  {
+    "id": "T-004",
+    "title": "Implement chemical evaluation and suggestion engines",
+    "description": "Create pure v7 evaluation logic for FC, CC, pH, alkalinity, and CYA, including weather-aware explanations and cross-chemical reasoning. Also add a pure suggestion engine for proactive next-test nudges.",
+    "dependsOn": [
+      "T-001",
+      "T-002"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Engine/ChemicalEvaluationEngine.swift",
+      "PoolBright/PoolBright/Core/Engine/TestingSuggestionEngine.swift"
+    ]
+  },
+  {
+    "id": "T-005",
+    "title": "Implement readiness and streak calculators",
+    "description": "Add weighted readiness scoring and testing-streak logic that work off the existing Reading timeline plus the new evaluation outputs. Both utilities should remain UI-free and easy to test.",
+    "dependsOn": [
+      "T-001",
+      "T-002",
+      "T-004"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Engine/ReadinessScoreCalculator.swift",
+      "PoolBright/PoolBright/Core/Engine/TestingStreakCalculator.swift"
+    ]
+  },
+  {
+    "id": "T-006",
+    "title": "Extend WeatherService for v7 weather context",
+    "description": "Expand the existing WeatherService to expose the weather data needed by the v7 home experience and evaluation context. Keep graceful fallbacks when richer weather data is unavailable.",
+    "dependsOn": [
+      "T-001"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Services/WeatherService.swift"
+    ]
+  },
+  {
+    "id": "T-007",
+    "title": "Add repository support for history, charts, and treatment logs",
+    "description": "Extend the existing repository pattern with queries needed by chemical detail charts, reading history, and addition logs. Reuse ReadingRepository and add a ChemicalLogRepository rather than creating a new persistence layer.",
+    "dependsOn": [
+      "T-002"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Repositories/ReadingRepository.swift",
+      "PoolBright/PoolBright/Core/Repositories/ChemicalLogRepository.swift"
+    ]
+  },
+  {
+    "id": "T-008",
+    "title": "Add v7 theme extensions and reusable visual primitives",
+    "description": "Create the v7 color roles, card modifiers, tag pills, and motion helpers needed by the new UI. Avoid inflating Theme.swift if extension files will keep conflicts lower.",
+    "dependsOn": [],
+    "files": [
+      "PoolBright/PoolBright/Core/Theme/Theme+V7.swift",
+      "PoolBright/PoolBright/SharedComponents/FeedbackTagView.swift",
+      "PoolBright/PoolBright/SharedComponents/V7CardModifiers.swift"
+    ]
+  },
+  {
+    "id": "T-009",
+    "title": "Build readiness gauge and weather strip",
+    "description": "Create the v7 home header modules: an animated readiness gauge and a horizontally scrollable weather strip. Both should be designed to accept real data from HomeViewModel later.",
+    "dependsOn": [
+      "T-005",
+      "T-006",
+      "T-008"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/Home/ReadinessGaugeView.swift",
+      "PoolBright/PoolBright/Features/Home/WeatherStripView.swift"
+    ]
+  },
+  {
+    "id": "T-010",
+    "title": "Build home chemical cards and grid",
+    "description": "Create the reusable chemical card shell and the four specialized card variants for FC, pH, alkalinity, and CYA, then assemble them into the fixed 2x2 grid required by the spec.",
+    "dependsOn": [
+      "T-004",
+      "T-008"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/Home/ChemicalCardView.swift",
+      "PoolBright/PoolBright/Features/Home/FCCardView.swift",
+      "PoolBright/PoolBright/Features/Home/PHCardView.swift",
+      "PoolBright/PoolBright/Features/Home/AlkCardView.swift",
+      "PoolBright/PoolBright/Features/Home/CYACardView.swift",
+      "PoolBright/PoolBright/Features/Home/ChemicalGridView.swift"
+    ]
+  },
+  {
+    "id": "T-011",
+    "title": "Build intel panel and proactive suggestion card",
+    "description": "Create the feedback cards, intel panel container, and proactive suggestion card used below the home grid. These components should support tags, status treatments, and optional dosing text.",
+    "dependsOn": [
+      "T-004",
+      "T-008"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/Home/IntelCardView.swift",
+      "PoolBright/PoolBright/Features/Home/IntelPanelView.swift",
+      "PoolBright/PoolBright/Features/Home/SuggestionCardView.swift"
+    ]
+  },
+  {
+    "id": "T-012",
+    "title": "Rewrite HomeViewModel for active testing flow",
+    "description": "Refactor the existing HomeViewModel around an in-memory active testing draft. It should debounce edits, evaluate entered readings, compute readiness, surface suggestions, and prepare navigation context for chemical detail pages.",
+    "dependsOn": [
+      "T-002",
+      "T-003",
+      "T-004",
+      "T-005",
+      "T-006",
+      "T-007"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/Home/HomeViewModel.swift",
+      "PoolBright/PoolBright/Features/Home/ActiveTestingSession.swift"
+    ]
+  },
+  {
+    "id": "T-013",
+    "title": "Integrate v7 HomeView and navigation scaffolding",
+    "description": "Recompose HomeView around the new v7 modules, add navigation routes for chemical detail, and wrap the Home tab in a NavigationStack so card taps can push detail screens.",
+    "dependsOn": [
+      "T-009",
+      "T-010",
+      "T-011",
+      "T-012"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/Home/HomeView.swift",
+      "PoolBright/PoolBright/App/MainTabView.swift",
+      "PoolBright/PoolBright/Core/Navigation/Routes.swift"
+    ]
+  },
+  {
+    "id": "T-014",
+    "title": "Create ChemicalDetailViewModel",
+    "description": "Add the data and interaction layer for the chemical detail experience. It should own selected chemical context, target adjustments, product selection, dosing output, addition logging, and chart/history data loading.",
+    "dependsOn": [
+      "T-003",
+      "T-004",
+      "T-007"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalDetailViewModel.swift"
+    ]
+  },
+  {
+    "id": "T-015",
+    "title": "Build chemical detail hero and action card",
+    "description": "Create the hero section and the main recommendation/action card for chemical detail pages. Use distinct names from existing app views to avoid type collisions.",
+    "dependsOn": [
+      "T-008",
+      "T-014"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalDetailHeroView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalActionCardView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/TargetAdjusterView.swift"
+    ]
+  },
+  {
+    "id": "T-016",
+    "title": "Build product picker, dosing result, and log CTA",
+    "description": "Create the chemical detail product picker, dosing result module, and log-addition button. Logging should write through the existing ChemicalLog model with the new optional metadata fields.",
+    "dependsOn": [
+      "T-003",
+      "T-007",
+      "T-008",
+      "T-014"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/ChemicalDetail/ProductPickerView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/DosingResultView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/LogAdditionButton.swift"
+    ]
+  },
+  {
+    "id": "T-017",
+    "title": "Build trend, stats, treatment log, and reading history views",
+    "description": "Create the analytics and history modules for chemical detail. Use distinct names from existing History feature views to avoid duplicate type names.",
+    "dependsOn": [
+      "T-007",
+      "T-008"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalTrendChartView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalStatsRowView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/TreatmentLogView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/ReadingHistoryView.swift"
+    ]
+  },
+  {
+    "id": "T-018",
+    "title": "Assemble ChemicalDetailView",
+    "description": "Compose the new chemical detail feature into a full screen with back navigation, hero, action card, product picker, dosing result, charting, and history sections.",
+    "dependsOn": [
+      "T-015",
+      "T-016",
+      "T-017"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalDetailView.swift"
+    ]
+  },
+  {
+    "id": "T-019",
+    "title": "Preserve quick-log compatibility and app-level chemistry entry points",
+    "description": "Update any existing quick-log or shared chemistry entry points that need awareness of the extended ChemicalLog schema. This task exists to prevent regressions outside the new v7 detail flow.",
+    "dependsOn": [
+      "T-002"
+    ],
+    "files": [
+      "PoolBright/PoolBright/App/MainTabView.swift"
+    ]
+  },
+  {
+    "id": "T-020",
+    "title": "Polish home-to-detail transitions and flow wiring",
+    "description": "Finish the slide-right chemical detail transition, back behavior, tap hit-testing, and end-to-end flow wiring between HomeView and ChemicalDetailView.",
+    "dependsOn": [
+      "T-013",
+      "T-018"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Features/Home/HomeView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalDetailView.swift",
+      "PoolBright/PoolBright/App/MainTabView.swift"
+    ]
+  },
+  {
+    "id": "T-021",
+    "title": "Add evaluation engine tests",
+    "description": "Write Swift Testing coverage for chemical evaluation boundaries, weather-aware feedback, and cross-chemical reasoning.",
+    "dependsOn": [
+      "T-004"
+    ],
+    "files": [
+      "PoolBright/PoolBrightTests/ChemicalEvaluationEngineTests.swift",
+      "PoolBright/PoolBrightTests/CrossReferenceTests.swift"
+    ]
+  },
+  {
+    "id": "T-022",
+    "title": "Add dosing, readiness, and streak tests",
+    "description": "Write Swift Testing coverage for dosing math, wrong-product guards, readiness scoring, and streak calculations.",
+    "dependsOn": [
+      "T-003",
+      "T-005"
+    ],
+    "files": [
+      "PoolBright/PoolBrightTests/DosingCalculatorTests.swift",
+      "PoolBright/PoolBrightTests/ReadinessScoreCalculatorTests.swift",
+      "PoolBright/PoolBrightTests/TestingStreakCalculatorTests.swift"
+    ]
+  },
+  {
+    "id": "T-023",
+    "title": "Add HomeViewModel tests",
+    "description": "Write Swift Testing coverage for debounced input handling, re-evaluation fan-out, readiness changes, and proactive suggestion behavior in the new HomeViewModel.",
+    "dependsOn": [
+      "T-012"
+    ],
+    "files": [
+      "PoolBright/PoolBrightTests/HomeViewModelTests.swift"
+    ]
+  },
+  {
+    "id": "T-024",
+    "title": "Run end-to-end verification and fix wiring issues",
+    "description": "Verify the main v7 flow manually and through targeted test runs: edit readings, inspect intel, open chemical detail, change target, pick product, log addition, and return home with updated readiness.",
+    "dependsOn": [
+      "T-020",
+      "T-021",
+      "T-022",
+      "T-023"
+    ],
+    "files": []
+  },
+  {
+    "id": "T-025",
+    "title": "Serialize Xcode project wiring",
+    "description": "Add any new files to the Xcode project in one pass if the project still requires manual pbxproj updates. Keep this as a lead-only task to avoid merge conflicts.",
+    "dependsOn": [
+      "T-018",
+      "T-021",
+      "T-022",
+      "T-023"
+    ],
+    "files": [
+      "PoolBright/PoolBright.xcodeproj/project.pbxproj"
+    ]
+  },
+  {
+    "id": "T-026",
+    "title": "Apply final micro-interaction and visual polish",
+    "description": "Tune gauge animation, card glow, intel motion, and chemical detail transitions after the feature is functionally complete and verified.",
+    "dependsOn": [
+      "T-024",
+      "T-025"
+    ],
+    "files": [
+      "PoolBright/PoolBright/Core/Theme/Theme+V7.swift",
+      "PoolBright/PoolBright/Features/Home/ReadinessGaugeView.swift",
+      "PoolBright/PoolBright/Features/Home/ChemicalCardView.swift",
+      "PoolBright/PoolBright/Features/Home/IntelPanelView.swift",
+      "PoolBright/PoolBright/Features/ChemicalDetail/ChemicalDetailView.swift"
+    ]
+  }
+]

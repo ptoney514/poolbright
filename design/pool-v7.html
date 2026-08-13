@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pool Co-Pilot v7</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#060a10;--card:#0c1019;--raised:#111822;--ibg:#0a0e16;
+    --bdr:rgba(255,255,255,0.055);--bdr2:rgba(255,255,255,0.1);
+    --t1:#e6ecf4;--t2:#768498;--t3:#414d5e;
+    --blue:#3b82f6;--teal:#2dd4bf;--amber:#f59e0b;--red:#ef4444;--green:#22c55e;--purple:#a78bfa;--sky:#38bdf8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);font-family:'Outfit',sans-serif;color:var(--t1);display:flex;justify-content:center;padding:20px;min-height:100vh}
+  .phone{width:393px;height:852px;background:var(--bg);border-radius:44px;border:2px solid rgba(255,255,255,0.07);overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 0 80px rgba(0,0,0,0.5)}
+  .top-bar{display:flex;justify-content:space-between;padding:14px 28px 0;font-size:14px;font-weight:600;flex-shrink:0}
+  .hdr{padding:12px 24px 2px;flex-shrink:0}
+  .hdr-row{display:flex;justify-content:space-between;align-items:center}
+  .pool-nm{font-size:21px;font-weight:700;letter-spacing:-0.3px}
+  .pool-sub{font-size:11px;color:var(--t3);margin-top:1px}
+  .gear{font-size:18px;cursor:pointer;opacity:0.4}
+  .ctx{display:flex;gap:5px;padding:4px 24px 4px;overflow-x:auto;flex-shrink:0}
+  .ctx-c{flex-shrink:0;display:flex;align-items:center;gap:4px;padding:3px 8px;background:var(--card);border:1px solid var(--bdr);border-radius:8px;font-size:10px;color:var(--t2)}
+  .ctx-v{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--t1);font-size:11px}
+
+  /* Gauge */
+  .gauge-area{flex-shrink:0;padding:6px 24px 4px;display:flex;align-items:center;gap:14px}
+  .gauge-ring{position:relative;width:88px;height:88px;flex-shrink:0}
+  .gauge-ring canvas{width:88px;height:88px;border-radius:50%}
+  .gauge-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+  .g-score{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;line-height:1;color:var(--t3);transition:color 0.6s}.g-score.live{color:var(--t1)}
+  .g-label{font-size:8px;color:var(--t3);letter-spacing:1px;text-transform:uppercase;margin-top:1px}
+  .wg{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1s;background:radial-gradient(circle at 40% 60%,rgba(45,212,191,0.15),transparent 70%)}.wg.on{opacity:1;animation:sh 3s ease-in-out infinite}
+  @keyframes sh{0%,100%{background:radial-gradient(circle at 40% 60%,rgba(45,212,191,0.15),transparent 70%)}50%{background:radial-gradient(circle at 55% 45%,rgba(59,130,246,0.12),transparent 70%)}}
+  .gauge-info{flex:1;min-width:0}
+  .gi-last{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .gi-last-score{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;background:rgba(34,197,94,0.08);color:var(--green)}
+  .gi-last-date{font-size:10px;color:var(--t3)}
+  .gi-streak{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--t2);margin-bottom:5px}
+  .streak-dots{display:flex;gap:3px}
+  .sd{width:6px;height:6px;border-radius:50%;border:1.5px solid var(--t3)}.sd.f{background:var(--green);border-color:var(--green)}.sd.p{background:var(--amber);border-color:var(--amber)}
+  .gi-bar-wrap{height:4px;background:#141a24;border-radius:2px;overflow:hidden}
+  .gi-bar-fill{height:100%;border-radius:2px;width:0%;transition:width 0.8s,background 0.4s;background:var(--t3)}.gi-bar-fill.ok{background:linear-gradient(90deg,var(--green),var(--teal))}.gi-bar-fill.warn{background:linear-gradient(90deg,var(--amber),var(--green))}.gi-bar-fill.low{background:linear-gradient(90deg,var(--red),var(--amber))}
+  .gi-tested{font-size:9px;color:var(--t3);margin-top:3px}
+
+  /* Views */
+  .main-view{flex:1;overflow:hidden;position:relative}
+  .view-layer{position:absolute;inset:0;overflow-y:auto;transition:transform 0.35s cubic-bezier(0.4,0,0.2,1),opacity 0.35s;padding:4px 18px 16px}
+  .view-layer.home{transform:translateX(0);opacity:1;z-index:1}.view-layer.home.hidden{transform:translateX(-30%);opacity:0;pointer-events:none;z-index:0}
+  .view-layer.detail{transform:translateX(100%);opacity:0;z-index:2;pointer-events:none}.view-layer.detail.active{transform:translateX(0);opacity:1;pointer-events:auto}
+
+  /* Grid */
+  .chem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .gc{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:12px;position:relative;overflow:hidden;transition:border-color 0.3s;display:flex;flex-direction:column;min-height:112px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .gc:active{transform:scale(0.97)}
+  .gc.entered{border-color:rgba(34,197,94,0.18)}.gc.warn-s{border-color:rgba(245,158,11,0.2)}.gc.crit-s{border-color:rgba(239,68,68,0.2)}
+  .gc::after{content:'';position:absolute;top:-30px;right:-30px;width:80px;height:80px;border-radius:50%;filter:blur(28px);opacity:0;transition:opacity 0.4s;pointer-events:none}
+  .gc.entered::after{opacity:1;background:rgba(34,197,94,0.08)}.gc.warn-s::after{opacity:1;background:rgba(245,158,11,0.08)}.gc.crit-s::after{opacity:1;background:rgba(239,68,68,0.08)}
+  .gc-top{display:flex;align-items:center;gap:7px;margin-bottom:auto}
+  .gc-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0;background:var(--t3);opacity:0.5;transition:all 0.3s}.gc-dot.ok{background:var(--green);opacity:1}.gc-dot.warn{background:var(--amber);opacity:1}.gc-dot.crit{background:var(--red);opacity:1}
+  .gc-name{font-size:12px;font-weight:500;color:var(--t2);transition:color 0.3s}.gc.entered .gc-name,.gc.warn-s .gc-name,.gc.crit-s .gc-name{color:var(--t1)}
+  .gc-chevron{margin-left:auto;font-size:12px;color:var(--t3);opacity:0.4}
+  .gc-body{margin-top:6px}
+  .gc-val-row{display:flex;align-items:baseline;gap:4px}
+  .gc-input{width:70px;padding:0;background:transparent;border:none;color:var(--t3);font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:700;outline:none;transition:color 0.3s}.gc-input::placeholder{color:var(--t3);opacity:0.4}.gc-input:focus{color:var(--t1)}
+  .gc.entered .gc-input{color:var(--green)}.gc.warn-s .gc-input{color:var(--amber)}.gc.crit-s .gc-input{color:var(--red)}
+  .gc-unit{font-size:10px;color:var(--t3);margin-bottom:4px}
+  .gc-target{font-size:9px;color:var(--t3);opacity:0.6;margin-top:1px}
+  .cc-sub{display:flex;align-items:center;gap:5px;margin-top:6px;padding-top:6px;border-top:1px solid var(--bdr)}
+  .cc-label{font-size:9px;color:var(--t3)}.cc-inp{width:34px;padding:2px 4px;background:var(--ibg);border:1px solid var(--bdr);border-radius:5px;color:var(--t2);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;text-align:center;outline:none}.cc-inp::placeholder{color:var(--t3);opacity:0.4;font-weight:400}
+  .ph-range{margin-top:6px;padding-top:6px;border-top:1px solid var(--bdr);height:8px;position:relative}
+  .ph-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#ef4444 0%,#f59e0b 25%,#22c55e 40%,#22c55e 65%,#f59e0b 80%,#ef4444 100%);opacity:0.3}
+  .ph-marker{position:absolute;top:0;width:3px;height:8px;border-radius:1.5px;background:var(--t1);transition:left 0.4s;display:none}.ph-marker.vis{display:block}
+  .buf-meter{margin-top:6px;padding-top:6px;border-top:1px solid var(--bdr);display:flex;align-items:center;gap:6px}
+  .buf-label{font-size:8px;color:var(--t3);letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap}
+  .buf-track{flex:1;height:4px;background:#141a24;border-radius:2px;overflow:hidden}.buf-fill{height:100%;border-radius:2px;width:0%;transition:all 0.5s;background:var(--t3)}.buf-fill.ok{background:var(--green)}.buf-fill.warn{background:var(--amber)}
+  .shield{margin-top:6px;padding-top:6px;border-top:1px solid var(--bdr);display:flex;align-items:center;gap:5px;font-size:9px;color:var(--t3)}
+  .shield-icon{font-size:13px;opacity:0.3;transition:opacity 0.3s}.shield-icon.active{opacity:1}
+
+  /* Intel */
+  .intel{margin-top:10px;min-height:50px}
+  .intel-empty{text-align:center;padding:16px;color:var(--t3);font-size:11px}.ie-icon{font-size:20px;margin-bottom:4px;opacity:0.3}
+  .ic{background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:12px;margin-bottom:6px;animation:fadeUp 0.4s;display:none}.ic.vis{display:block}
+  .ic-hdr{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .ic-for{font-size:10px;font-weight:600;color:var(--t2);padding:2px 7px;border-radius:5px;background:var(--raised)}.ic-for.ok{color:var(--green);background:rgba(34,197,94,0.06)}.ic-for.warn{color:var(--amber);background:rgba(245,158,11,0.06)}.ic-for.crit{color:var(--red);background:rgba(239,68,68,0.06)}
+  .ic-st{font-size:10px;color:var(--t3)}
+  .ic-body{font-size:11px;color:var(--t2);line-height:1.65}
+  .tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:600;letter-spacing:0.4px;text-transform:uppercase;padding:1px 5px;border-radius:3px;margin-right:3px;vertical-align:middle}
+  .tag.uv{background:rgba(251,191,36,0.12);color:var(--amber)}.tag.temp{background:rgba(239,68,68,0.08);color:var(--red)}.tag.stable{background:rgba(34,197,94,0.08);color:var(--green)}.tag.action{background:rgba(59,130,246,0.1);color:var(--blue)}.tag.cross{background:rgba(167,139,250,0.1);color:var(--purple)}
+  .dose{margin-top:7px;padding:7px 9px;background:rgba(59,130,246,0.04);border-radius:7px;font-size:10px;color:var(--t2);display:flex;align-items:flex-start;gap:7px;border:1px solid rgba(59,130,246,0.05)}.dose strong{color:var(--t1)}
+  .intel-sug{background:linear-gradient(135deg,rgba(167,139,250,0.04),var(--card));border:1px solid rgba(167,139,250,0.1);border-radius:12px;padding:12px;margin-bottom:6px;display:none;animation:fadeUp 0.4s}.intel-sug.vis{display:block}
+  .is-row{display:flex;gap:8px}.is-text{font-size:11px;color:var(--t2);line-height:1.6;flex:1}.is-text strong{color:var(--t1)}
+  .is-x{font-size:10px;color:var(--t3);cursor:pointer;margin-top:4px;opacity:0.6;text-decoration:underline}
+
+  /* ═══════════════════════════════
+     DETAIL VIEW STYLES
+     ═══════════════════════════════ */
+  .d-back{display:flex;align-items:center;gap:6px;padding:8px 0 12px;cursor:pointer;color:var(--blue);font-size:13px;font-weight:500}.d-back:active{opacity:0.6}
+
+  .d-hero{text-align:center;padding:4px 0 16px}
+  .dh-name{font-size:11px;color:var(--t2);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px}
+  .dh-val{font-family:'JetBrains Mono',monospace;font-size:52px;font-weight:700;line-height:1}
+  .dh-unit{font-size:16px;font-weight:300;color:var(--t2)}
+  .dh-status{margin-top:5px;font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:5px}
+  .dh-dot{width:7px;height:7px;border-radius:50%}
+  .dh-range{font-size:10px;color:var(--t3);margin-top:3px}
+
+  /* Section headers */
+  .d-sec{font-size:10px;color:var(--t3);letter-spacing:1.2px;text-transform:uppercase;margin:16px 0 8px 2px}
+
+  /* Recommendation card */
+  .rec-card{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:14px;margin-bottom:8px}
+  .rec-card.action-needed{border-color:rgba(59,130,246,0.15);background:linear-gradient(135deg,rgba(59,130,246,0.03),var(--card))}
+  .rec-card.all-good{border-color:rgba(34,197,94,0.12);background:linear-gradient(135deg,rgba(34,197,94,0.03),var(--card))}
+  .rec-status{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:12px;font-weight:600}
+  .rec-status-dot{width:8px;height:8px;border-radius:50%}
+  .rec-why{font-size:11px;color:var(--t2);line-height:1.6;margin-bottom:12px}
+  .rec-why strong{color:var(--t1)}
+
+  /* Target selector */
+  .rec-target{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--raised);border-radius:10px;margin-bottom:10px}
+  .rt-label{font-size:10px;color:var(--t3);flex-shrink:0}
+  .rt-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--teal);flex:1;text-align:center}
+  .rt-adj{width:28px;height:28px;border-radius:8px;background:var(--card);border:1px solid var(--bdr);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t2);font-size:16px;font-weight:600;user-select:none;transition:all 0.15s;flex-shrink:0}
+  .rt-adj:active{background:var(--bdr2);color:var(--t1)}
+
+  /* Product picker */
+  .prod-picker{margin-bottom:10px}
+  .pp-label{font-size:10px;color:var(--t3);margin-bottom:6px}
+  .pp-options{display:flex;gap:5px;flex-wrap:wrap}
+  .pp-opt{padding:6px 12px;border-radius:8px;border:1px solid var(--bdr);background:transparent;color:var(--t2);font-family:'Outfit',sans-serif;font-size:11px;cursor:pointer;transition:all 0.2s}
+  .pp-opt.selected{background:var(--raised);color:var(--t1);border-color:var(--bdr2)}
+  .pp-opt:active{transform:scale(0.95)}
+
+  /* Dosing result */
+  .dose-result{padding:14px;background:rgba(59,130,246,0.04);border:1px solid rgba(59,130,246,0.1);border-radius:12px;margin-bottom:10px}
+  .dr-amount{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;color:var(--blue);text-align:center}
+  .dr-unit{font-size:13px;color:var(--t2);text-align:center;margin-top:2px}
+  .dr-alt{font-size:11px;color:var(--t3);text-align:center;margin-top:6px}
+  .dr-note{font-size:10px;color:var(--t2);text-align:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.04);line-height:1.5}
+  .dr-note strong{color:var(--amber)}
+
+  /* Log button */
+  .log-btn{width:100%;padding:12px;background:var(--blue);border:none;border-radius:12px;color:#fff;font-family:'Outfit',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .log-btn:active{transform:scale(0.98);opacity:0.9}
+  .log-btn.logged{background:var(--green)}
+
+  /* Time filter */
+  .time-filter{display:flex;gap:4px;justify-content:center;margin-bottom:12px}
+  .tf-btn{padding:5px 14px;border-radius:8px;border:1px solid var(--bdr);background:transparent;color:var(--t3);font-family:'Outfit',sans-serif;font-size:10px;font-weight:500;cursor:pointer;transition:all 0.2s}.tf-btn.active{background:var(--raised);color:var(--t1);border-color:var(--bdr2)}
+
+  /* Chart */
+  .chart-area{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:14px;margin-bottom:10px}
+  .chart-area canvas{width:100%;height:140px;display:block}
+
+  /* Stats */
+  .stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+  .stat-box{background:var(--card);border:1px solid var(--bdr);border-radius:10px;padding:10px;text-align:center}
+  .stat-val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700}.stat-label{font-size:8px;color:var(--t3);margin-top:2px;letter-spacing:0.5px;text-transform:uppercase}
+
+  /* Addition history */
+  .add-hist{margin-bottom:12px}
+  .ah-row{display:flex;align-items:center;padding:10px 12px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;margin-bottom:4px;gap:10px}
+  .ah-icon{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+  .ah-icon.test{background:rgba(59,130,246,0.08)}.ah-icon.add{background:rgba(34,197,94,0.08)}
+  .ah-info{flex:1;min-width:0}
+  .ah-title{font-size:11px;font-weight:500;color:var(--t1)}
+  .ah-sub{font-size:9px;color:var(--t3);margin-top:1px}
+  .ah-val{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;flex-shrink:0}
+  .ah-date{font-size:9px;color:var(--t3);flex-shrink:0;text-align:right;width:50px}
+
+  /* Reading history bars */
+  .hs-row{display:flex;align-items:center;padding:8px 12px;background:var(--card);border:1px solid var(--bdr);border-radius:10px;margin-bottom:4px}
+  .hs-date{font-size:10px;color:var(--t2);width:55px;flex-shrink:0}
+  .hs-val{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;width:40px}
+  .hs-bar{flex:1;height:4px;background:#141a24;border-radius:2px;margin:0 8px;position:relative;overflow:hidden}
+  .hs-bar-fill{height:100%;border-radius:2px;position:absolute;left:0;top:0}
+  .hs-bar-target{position:absolute;top:-2px;bottom:-2px;border-left:1px dashed rgba(34,197,94,0.2);border-right:1px dashed rgba(34,197,94,0.2);background:rgba(34,197,94,0.03);border-radius:2px}
+  .hs-note{font-size:9px;color:var(--t3);width:50px;text-align:right;flex-shrink:0}
+
+  .bnav{flex-shrink:0;height:70px;background:linear-gradient(180deg,transparent,var(--bg) 30%);display:flex;align-items:center;justify-content:space-around;padding:0 20px 14px}
+  .nav-i{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;color:var(--t3);cursor:pointer}.nav-i.act{color:var(--blue)}
+  .nav-ic{font-size:16px}
+  .nav-plus{width:42px;height:42px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;box-shadow:0 4px 16px rgba(59,130,246,0.3);margin-top:-6px}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @media(max-width:460px){body{padding:0}.phone{border-radius:0;border:none;width:100%;height:100vh}}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="top-bar"><span>4:22</span><span style="font-size:11px;color:var(--t3)">●●●○ 📶 🔋</span></div>
+  <div class="hdr"><div class="hdr-row"><div><div class="pool-nm">Mi Casa Pool</div><div class="pool-sub">15,000 gal · Salt chlorine</div></div><span class="gear">⚙</span></div></div>
+  <div class="ctx"><div class="ctx-c">☀️ <span class="ctx-v">UV 7</span></div><div class="ctx-c">🌡 <span class="ctx-v">90°</span> next 3d</div><div class="ctx-c">🌧 <span class="ctx-v">0"</span> rain</div><div class="ctx-c">💨 <span class="ctx-v">8mph</span></div></div>
+  <div class="gauge-area">
+    <div class="gauge-ring"><canvas id="gaugeCanvas" width="176" height="176"></canvas><div class="wg" id="waterGlow"></div><div class="gauge-center"><div class="g-score" id="gScore">— —</div><div class="g-label">Readiness</div></div></div>
+    <div class="gauge-info"><div class="gi-last"><div class="gi-last-score">82</div><div class="gi-last-date">Feb 19 — 23d ago</div></div><div class="gi-streak"><div class="streak-dots"><div class="sd f"></div><div class="sd f"></div><div class="sd f"></div><div class="sd p"></div><div class="sd"></div></div><span>3 wk streak</span></div><div class="gi-bar-wrap"><div class="gi-bar-fill" id="barFill"></div></div><div class="gi-tested" id="testedLabel">Tap a card to start</div></div>
+  </div>
+
+  <div class="main-view">
+    <div class="view-layer home" id="homeView">
+      <div class="chem-grid">
+        <div class="gc" id="card-fc" onclick="openDetail('fc')"><div class="gc-top"><div class="gc-dot" id="dot-fc"></div><span class="gc-name">Free Chlorine</span><span class="gc-chevron">›</span></div><div class="gc-body"><div class="gc-val-row"><input class="gc-input" id="input-fc" type="number" step="0.1" placeholder="—" inputmode="decimal" onclick="event.stopPropagation()"><span class="gc-unit">ppm</span></div><div class="gc-target">4.0 – 8.0</div></div><div class="cc-sub" onclick="event.stopPropagation()"><span class="cc-label">CC</span><input class="cc-inp" id="input-cc" type="number" step="0.1" placeholder="—" inputmode="decimal"><span style="font-size:8px;color:var(--t3)">ppm</span></div></div>
+        <div class="gc" id="card-ph" onclick="openDetail('ph')"><div class="gc-top"><div class="gc-dot" id="dot-ph"></div><span class="gc-name">pH</span><span class="gc-chevron">›</span></div><div class="gc-body"><div class="gc-val-row"><input class="gc-input" id="input-ph" type="number" step="0.1" placeholder="—" inputmode="decimal" onclick="event.stopPropagation()"></div><div class="gc-target">7.2 – 7.8</div></div><div class="ph-range"><div class="ph-track"></div><div class="ph-marker" id="phMarker"></div></div></div>
+        <div class="gc" id="card-alk" onclick="openDetail('alk')"><div class="gc-top"><div class="gc-dot" id="dot-alk"></div><span class="gc-name">Alkalinity</span><span class="gc-chevron">›</span></div><div class="gc-body"><div class="gc-val-row"><input class="gc-input" id="input-alk" type="number" step="5" placeholder="—" inputmode="numeric" onclick="event.stopPropagation()"><span class="gc-unit">ppm</span></div><div class="gc-target">50 – 90</div></div><div class="buf-meter"><span class="buf-label">Buffer</span><div class="buf-track"><div class="buf-fill" id="bufFill"></div></div></div></div>
+        <div class="gc" id="card-cya" onclick="openDetail('cya')"><div class="gc-top"><div class="gc-dot" id="dot-cya"></div><span class="gc-name">CYA</span><span class="gc-chevron">›</span></div><div class="gc-body"><div class="gc-val-row"><input class="gc-input" id="input-cya" type="number" step="5" placeholder="—" inputmode="numeric" onclick="event.stopPropagation()"><span class="gc-unit">ppm</span></div><div class="gc-target">30 – 60</div></div><div class="shield"><span class="shield-icon" id="shieldIcon">🛡</span><span id="shieldText">UV protection</span></div></div>
+      </div>
+      <div class="intel" id="intel">
+        <div class="intel-empty" id="intelEmpty"><div class="ie-icon">💧</div>Enter a reading — I'll analyze with today's conditions</div>
+        <div class="ic" id="ic-fc"><div class="ic-hdr"><span class="ic-for" id="icf-fc">Free Chlorine</span><span class="ic-st" id="ics-fc"></span></div><div class="ic-body" id="icb-fc"></div></div>
+        <div class="ic" id="ic-cc"><div class="ic-hdr"><span class="ic-for" id="icf-cc">Combined Cl</span><span class="ic-st" id="ics-cc"></span></div><div class="ic-body" id="icb-cc"></div></div>
+        <div class="ic" id="ic-ph"><div class="ic-hdr"><span class="ic-for" id="icf-ph">pH</span><span class="ic-st" id="ics-ph"></span></div><div class="ic-body" id="icb-ph"></div></div>
+        <div class="ic" id="ic-alk"><div class="ic-hdr"><span class="ic-for" id="icf-alk">Alkalinity</span><span class="ic-st" id="ics-alk"></span></div><div class="ic-body" id="icb-alk"></div></div>
+        <div class="ic" id="ic-cya"><div class="ic-hdr"><span class="ic-for" id="icf-cya">CYA</span><span class="ic-st" id="ics-cya"></span></div><div class="ic-body" id="icb-cya"></div></div>
+        <div class="intel-sug" id="sugCard"><div class="is-row"><span>💡</span><div><div class="is-text" id="sugText"></div><div class="is-x" onclick="this.closest('.intel-sug').classList.remove('vis')">Not today</div></div></div></div>
+      </div>
+    </div>
+
+    <div class="view-layer detail" id="detailView"></div>
+  </div>
+
+  <div class="bnav"><div class="nav-i act"><span class="nav-ic">🏠</span>Home</div><div class="nav-i"><span class="nav-ic">📊</span>Insights</div><div class="nav-plus">+</div><div class="nav-i"><span class="nav-ic">📈</span>History</div><div class="nav-i"><span class="nav-ic">💬</span>Ask AI</div></div>
+</div>
+
+<script>
+const S={readings:{},count:0,sugShown:false,animScore:0};
+const env={uv:7,temp:90,hot:true,sunny:true};
+const KEYS=['fc','cc','ph','alk','cya'];const PRI=['fc','ph','alk','cya'];
+
+// ═══ Detail config ═══
+const DD={
+  fc:{
+    name:'Free Chlorine',unit:'ppm',min:0,max:10,tLo:4,tHi:8,color:'#22c55e',defaultTarget:6,
+    products:[
+      {id:'liquid',name:'Liquid Chlorine',factor:10,unit:'fl oz',alt:'cups',altDiv:8,note:'10% sodium hypochlorite'},
+      {id:'calhypo',name:'Cal-Hypo Shock',factor:1.5,unit:'oz',alt:'cups',altDiv:8,note:'68% calcium hypochlorite'},
+      {id:'dichlor',name:'Dichlor Granules',factor:2,unit:'oz',alt:'tbsp',altDiv:0.5,note:'Also raises CYA'},
+    ],
+    getWhyText(cur,tgt){
+      if(cur===undefined)return'Enter a reading on the home screen to get a recommendation.';
+      if(cur>=tgt)return`At <strong>${cur} ppm</strong>, you're at or above your target. No chlorine needed right now. At ${env.temp}°, expect ~1-2 ppm drop/day — retest in 2-3 days.`;
+      const diff=(tgt-cur).toFixed(1);return`Currently <strong>${cur} ppm</strong> — need to raise <strong>${diff} ppm</strong> to reach target. <span class="tag uv">UV ${env.uv}</span><span class="tag temp">${env.temp}°</span> High UV and heat will keep burning chlorine, so overshoot slightly.`;
+    },
+    getDose(cur,tgt,prod){if(cur===undefined||cur>=tgt)return null;const diff=tgt-cur;const amt=diff*prod.factor*1.5;return{amount:amt.toFixed(1),unit:prod.unit,altAmount:(amt/prod.altDiv).toFixed(1),altUnit:prod.alt,note:`For 15,000 gal pool · ${prod.note}`,weather:`<strong>Hot forecast:</strong> dose for ${env.temp}° — chlorine demand is elevated. Consider adding in the evening when UV is low for maximum retention.`}},
+    history:[{date:'Feb 19',val:5.2,note:'Post-shock'},{date:'Feb 12',val:3.8,note:'Low'},{date:'Feb 5',val:6.1,note:''},{date:'Jan 29',val:4.5,note:''},{date:'Jan 22',val:7.0,note:'Post-shock'},{date:'Jan 15',val:2.1,note:'UV spike'},{date:'Jan 8',val:5.5,note:''}],
+    additions:[{type:'add',date:'Feb 19',title:'Cal-Hypo Shock',amount:'2 lbs',result:'→ 5.2 ppm (24h later)'},{type:'test',date:'Feb 12',title:'Reading',amount:'3.8 ppm',result:'Below target'},{type:'add',date:'Feb 5',title:'Liquid Chlorine',amount:'64 fl oz',result:'→ 6.1 ppm'},{type:'test',date:'Jan 29',title:'Reading',amount:'4.5 ppm',result:'In range'}],
+    stats:{avg:'4.6',high:'7.0',low:'2.1'},
+  },
+  ph:{
+    name:'pH',unit:'',min:6.5,max:8.5,tLo:7.2,tHi:7.8,color:'#3b82f6',defaultTarget:7.6,
+    products:[
+      {id:'sodaash',name:'Soda Ash',factor:6,unit:'oz',alt:'cups',altDiv:8,note:'Sodium carbonate — raises pH'},
+      {id:'borax',name:'Borax (20 Mule)',factor:17,unit:'oz',alt:'cups',altDiv:8,note:'Also raises borates'},
+      {id:'acid',name:'Muriatic Acid',factor:8,unit:'fl oz',alt:'cups',altDiv:8,note:'31% HCl — lowers pH'},
+    ],
+    getWhyText(cur,tgt){
+      if(cur===undefined)return'Enter a pH reading on the home screen first.';
+      if(cur>=7.2&&cur<=7.8)return`pH <strong>${cur}</strong> is in the ideal range. No adjustment needed.${S.readings.fc!==undefined&&S.readings.fc>=4?' Chlorine is most effective at this pH — great combination.':''}`;
+      if(cur<tgt)return`pH <strong>${cur}</strong> is below target of ${tgt}. ${env.hot?'Heat and swimmer activity tend to push pH up, so this may partially self-correct.':'Soda ash or borax will raise it.'}`;
+      return`pH <strong>${cur}</strong> is above target ${tgt}. High pH reduces chlorine effectiveness.${S.readings.fc!==undefined&&S.readings.fc<5?' <strong>With your low chlorine, this is especially problematic.</strong>':''}`;
+    },
+    getDose(cur,tgt,prod){if(cur===undefined)return null;const diff=Math.abs(tgt-cur);if(diff<0.05)return null;const needsRaise=cur<tgt;if((needsRaise&&prod.id==='acid')||(!needsRaise&&prod.id!=='acid'))return{amount:'—',unit:'',altAmount:'',altUnit:'',note:`This product ${needsRaise?'lowers':'raises'} pH — you need to ${needsRaise?'raise':'lower'} it. Pick a different product.`,weather:''};const amt=diff*prod.factor*1.5;return{amount:amt.toFixed(0),unit:prod.unit,altAmount:(amt/prod.altDiv).toFixed(1),altUnit:prod.alt,note:`For 15,000 gal pool · ${prod.note}`,weather:needsRaise?'Add slowly near a return jet. Retest in 4-6 hours.':'<strong>Add slowly with pump running.</strong> Muriatic acid is strong — add in small doses and retest.'}},
+    history:[{date:'Feb 19',val:7.5,note:'Ideal'},{date:'Feb 12',val:7.8,note:'High end'},{date:'Feb 5',val:7.4,note:''},{date:'Jan 29',val:7.6,note:''},{date:'Jan 22',val:7.3,note:'After acid'},{date:'Jan 15',val:8.0,note:'Drift up'},{date:'Jan 8',val:7.5,note:''}],
+    additions:[{type:'add',date:'Jan 22',title:'Muriatic Acid',amount:'12 fl oz',result:'→ 7.3 (from 8.0)'},{type:'test',date:'Jan 15',title:'Reading',amount:'8.0',result:'High — needs acid'}],
+    stats:{avg:'7.6',high:'8.0',low:'7.3'},
+  },
+  alk:{
+    name:'Total Alkalinity',unit:'ppm',min:0,max:150,tLo:50,tHi:90,color:'#2dd4bf',defaultTarget:70,
+    products:[
+      {id:'bsoda',name:'Baking Soda',factor:1.4,unit:'lbs',alt:'cups',altDiv:0.5,note:'Raises alk with minimal pH change'},
+    ],
+    getWhyText(cur,tgt){if(cur===undefined)return'Enter an alkalinity reading first.';if(cur>=50&&cur<=90)return`Alkalinity <strong>${cur} ppm</strong> — good buffer.${S.readings.ph!==undefined&&S.readings.ph>=7.2&&S.readings.ph<=7.8?' This is why your pH is stable.':''}`;return`Alkalinity <strong>${cur} ppm</strong> — ${cur<50?'buffer is weak, pH will be unstable':'high, may push pH up'}.`},
+    getDose(cur,tgt,prod){if(cur===undefined||cur>=tgt)return null;const diff=tgt-cur;const amt=(diff/10)*prod.factor;return{amount:amt.toFixed(1),unit:prod.unit,altAmount:(amt/prod.altDiv).toFixed(0),altUnit:prod.alt,note:'For 15,000 gal · Dissolve and distribute',weather:'Add with pump running. Retest next day.'}},
+    history:[{date:'Feb 19',val:70,note:''},{date:'Feb 5',val:65,note:''},{date:'Jan 22',val:72,note:''},{date:'Jan 8',val:68,note:''}],
+    additions:[{type:'add',date:'Dec 20',title:'Baking Soda',amount:'2 lbs',result:'→ 72 ppm'}],
+    stats:{avg:'69',high:'72',low:'65'},
+  },
+  cya:{
+    name:'CYA / Stabilizer',unit:'ppm',min:0,max:100,tLo:30,tHi:60,color:'#a78bfa',defaultTarget:50,
+    products:[
+      {id:'cya',name:'Cyanuric Acid',factor:13,unit:'oz',alt:'cups',altDiv:8,note:'Dissolve in sock in skimmer'},
+      {id:'stab',name:'Stabilizer Granules',factor:13,unit:'oz',alt:'cups',altDiv:8,note:'Same as CYA — different brand name'},
+    ],
+    getWhyText(cur,tgt){if(cur===undefined)return'Enter a CYA reading first.';if(cur>=30&&cur<=60)return`CYA <strong>${cur} ppm</strong> — UV shield active.${env.sunny?' Especially important with sunny days ahead.':''}`;if(cur<30)return`CYA <strong>${cur} ppm</strong> — low UV protection. At UV index ${env.uv}, unprotected chlorine loses 90% in 2 hours.${S.readings.fc!==undefined&&S.readings.fc<4?' <strong>This may be the root cause of your low chlorine.</strong>':''}`;return`CYA <strong>${cur} ppm</strong> — ${cur>80?'chlorine lock risk. Only fix is partial drain.':'getting high, stop adding stabilizer.'}`},
+    getDose(cur,tgt,prod){if(cur===undefined||cur>=tgt)return null;const diff=tgt-cur;const amt=(diff/10)*prod.factor;return{amount:amt.toFixed(0),unit:prod.unit,altAmount:(amt/prod.altDiv).toFixed(1),altUnit:prod.alt,note:'For 15,000 gal · Dissolve slowly, takes 48h to fully register',weather:'CYA dissolves slowly — don\'t retest for 48 hours. Add via skimmer sock.'}},
+    history:[{date:'Feb 19',val:50,note:''},{date:'Jan 22',val:48,note:''},{date:'Dec 25',val:52,note:''},{date:'Nov 30',val:45,note:'Added CYA'},{date:'Nov 1',val:30,note:'Low'}],
+    additions:[{type:'add',date:'Nov 30',title:'Cyanuric Acid',amount:'26 oz',result:'→ 45 ppm (+15)'}],
+    stats:{avg:'45',high:'52',low:'30'},
+  },
+};
+
+let detailState={key:null,target:null,selectedProd:0};
+
+function openDetail(k){
+  const d=DD[k];if(!d)return;
+  detailState={key:k,target:d.defaultTarget,selectedProd:0};
+  renderDetail();
+  document.getElementById('homeView').classList.add('hidden');
+  document.getElementById('detailView').classList.add('active');
+}
+function closeDetail(){document.getElementById('detailView').classList.remove('active');document.getElementById('homeView').classList.remove('hidden')}
+
+function renderDetail(){
+  const k=detailState.key;const d=DD[k];
+  const cur=S.readings[k];
+  const vc=cur!==undefined?(cur>=d.tLo&&cur<=d.tHi?'var(--green)':'var(--amber)'):'var(--t3)';
+  const st=cur!==undefined?(cur>=d.tLo&&cur<=d.tHi?'In Range':'Needs Adjustment'):'No reading yet';
+  const sc=cur!==undefined?(cur>=d.tLo&&cur<=d.tHi?'var(--green)':'var(--amber)'):'var(--t3)';
+  const needsAction=cur!==undefined&&(cur<d.tLo||cur>d.tHi);
+  const prod=d.products[detailState.selectedProd];
+  const doseResult=d.getDose(cur,detailState.target,prod);
+
+  let prodBtns=d.products.map((p,i)=>`<button class="pp-opt${i===detailState.selectedProd?' selected':''}" onclick="selectProd(${i})">${p.name}</button>`).join('');
+
+  let doseHTML='';
+  if(doseResult&&doseResult.amount!=='—'){
+    doseHTML=`<div class="dose-result">
+      <div class="dr-amount">${doseResult.amount} ${doseResult.unit}</div>
+      <div class="dr-unit">of ${prod.name}</div>
+      <div class="dr-alt">≈ ${doseResult.altAmount} ${doseResult.altUnit}</div>
+      ${doseResult.note?`<div class="dr-note">${doseResult.note}</div>`:''}
+      ${doseResult.weather?`<div class="dr-note">${doseResult.weather}</div>`:''}
+    </div>
+    <button class="log-btn" id="logBtn" onclick="logAddition()">📝 Log This Addition</button>`;
+  } else if(doseResult&&doseResult.amount==='—'){
+    doseHTML=`<div class="dose-result" style="border-color:rgba(239,68,68,0.1)"><div class="dr-note" style="border:none;padding:0">${doseResult.note}</div></div>`;
+  } else if(cur!==undefined&&!needsAction){
+    doseHTML=`<div class="dose-result" style="border-color:rgba(34,197,94,0.1)"><div class="dr-amount" style="color:var(--green);font-size:20px">No action needed</div><div class="dr-note" style="border:none;padding:0">Reading is in target range</div></div>`;
+  }
+
+  let additionsHTML=d.additions.map(a=>`<div class="ah-row">
+    <div class="ah-icon ${a.type}">${a.type==='add'?'💧':'📊'}</div>
+    <div class="ah-info"><div class="ah-title">${a.title}</div><div class="ah-sub">${a.result}</div></div>
+    <div class="ah-val">${a.amount}</div>
+    <div class="ah-date">${a.date}</div>
+  </div>`).join('');
+
+  let historyHTML=d.history.map(h=>{
+    const pct=((h.val-d.min)/(d.max-d.min))*100;
+    const tLoPct=((d.tLo-d.min)/(d.max-d.min))*100;const tHiPct=((d.tHi-d.min)/(d.max-d.min))*100;
+    const inR=h.val>=d.tLo&&h.val<=d.tHi;const bc=inR?'var(--green)':'var(--amber)';
+    return`<div class="hs-row"><div class="hs-date">${h.date}</div><div class="hs-val" style="color:${bc}">${h.val}</div><div class="hs-bar"><div class="hs-bar-target" style="left:${tLoPct}%;width:${tHiPct-tLoPct}%"></div><div class="hs-bar-fill" style="width:${pct}%;background:${bc}"></div></div><div class="hs-note">${h.note}</div></div>`;
+  }).join('');
+
+  document.getElementById('detailView').innerHTML=`
+    <div class="d-back" onclick="closeDetail()">‹ Mi Casa Pool</div>
+    <div class="d-hero">
+      <div class="dh-name">${d.name}</div>
+      <div class="dh-val" style="color:${vc}">${cur!==undefined?cur:'—'}<span class="dh-unit">${d.unit}</span></div>
+      <div class="dh-status" style="color:${sc}"><div class="dh-dot" style="background:${sc}"></div>${st}</div>
+      <div class="dh-range">Target: ${d.tLo} – ${d.tHi} ${d.unit}</div>
+    </div>
+
+    ${needsAction||cur===undefined?`
+    <div class="d-sec">Recommendation</div>
+    <div class="rec-card ${needsAction?'action-needed':''}">
+      <div class="rec-why">${d.getWhyText(cur,detailState.target)}</div>
+      ${cur!==undefined?`
+      <div class="rec-target">
+        <div class="rt-label">Target</div>
+        <div class="rt-adj" onclick="adjTarget(-0.${k==='fc'?'5':'2'})">−</div>
+        <div class="rt-val" id="targetVal">${detailState.target}</div>
+        <div class="rt-adj" onclick="adjTarget(0.${k==='fc'?'5':'2'})">+</div>
+      </div>
+      <div class="prod-picker">
+        <div class="pp-label">${cur<detailState.target?'Raise':'Lower'} with...</div>
+        <div class="pp-options">${prodBtns}</div>
+      </div>
+      ${doseHTML}
+      `:''}
+    </div>
+    `:`
+    <div class="d-sec">Status</div>
+    <div class="rec-card all-good">
+      <div class="rec-why">${d.getWhyText(cur,detailState.target)}</div>
+      ${doseHTML}
+    </div>
+    `}
+
+    <div class="d-sec">Trend</div>
+    <div class="time-filter">
+      <button class="tf-btn">Week</button><button class="tf-btn active">Month</button><button class="tf-btn">3 Mo</button><button class="tf-btn">Year</button>
+    </div>
+    <div class="chart-area"><canvas id="detailChart" width="680" height="280"></canvas></div>
+    <div class="stats-row">
+      <div class="stat-box"><div class="stat-val" style="color:var(--t2)">${d.stats.avg}</div><div class="stat-label">Avg</div></div>
+      <div class="stat-box"><div class="stat-val" style="color:var(--green)">${d.stats.high}</div><div class="stat-label">High</div></div>
+      <div class="stat-box"><div class="stat-val" style="color:var(--amber)">${d.stats.low}</div><div class="stat-label">Low</div></div>
+    </div>
+
+    <div class="d-sec">Treatment Log</div>
+    <div class="add-hist">${additionsHTML}</div>
+
+    <div class="d-sec">Reading History</div>
+    ${historyHTML}
+  `;
+
+  setTimeout(()=>drawChart(k),50);
+}
+
+function adjTarget(delta){
+  const d=DD[detailState.key];
+  detailState.target=Math.round((detailState.target+delta)*10)/10;
+  detailState.target=Math.max(d.tLo,Math.min(d.tHi,detailState.target));
+  renderDetail();
+}
+function selectProd(i){detailState.selectedProd=i;renderDetail()}
+function logAddition(){
+  const btn=document.getElementById('logBtn');
+  if(btn){btn.classList.add('logged');btn.innerHTML='✓ Logged';btn.onclick=null}
+}
+
+function drawChart(k){
+  const cv=document.getElementById('detailChart');if(!cv)return;
+  const c=cv.getContext('2d');const d=DD[k];const W=cv.width,H=cv.height;
+  const pad={t:20,r:20,b:30,l:40};const cW=W-pad.l-pad.r,cH=H-pad.t-pad.b;
+  c.clearRect(0,0,W,H);
+  const tLoY=pad.t+cH*(1-(d.tLo-d.min)/(d.max-d.min));const tHiY=pad.t+cH*(1-(d.tHi-d.min)/(d.max-d.min));
+  c.fillStyle='rgba(34,197,94,0.04)';c.fillRect(pad.l,tHiY,cW,tLoY-tHiY);
+  c.setLineDash([4,4]);c.strokeStyle='rgba(34,197,94,0.15)';c.lineWidth=1;
+  c.beginPath();c.moveTo(pad.l,tLoY);c.lineTo(W-pad.r,tLoY);c.stroke();
+  c.beginPath();c.moveTo(pad.l,tHiY);c.lineTo(W-pad.r,tHiY);c.stroke();c.setLineDash([]);
+  c.fillStyle='rgba(34,197,94,0.4)';c.font='600 18px JetBrains Mono';c.textAlign='right';
+  c.fillText(d.tHi,W-pad.r-2,tHiY-4);c.fillText(d.tLo,W-pad.r-2,tLoY+16);
+  const ySteps=5;c.fillStyle='rgba(255,255,255,0.15)';c.font='400 16px JetBrains Mono';c.textAlign='right';
+  for(let i=0;i<=ySteps;i++){const v=d.min+(d.max-d.min)*(i/ySteps);const y=pad.t+cH*(1-i/ySteps);c.fillText(Math.round(v*10)/10,pad.l-6,y+4);c.strokeStyle='rgba(255,255,255,0.03)';c.lineWidth=1;c.beginPath();c.moveTo(pad.l,y);c.lineTo(W-pad.r,y);c.stroke()}
+  const pts=d.history.slice().reverse();if(pts.length<2)return;
+  c.fillStyle='rgba(255,255,255,0.2)';c.font='400 16px Outfit';c.textAlign='center';
+  pts.forEach((p,i)=>{const x=pad.l+cW*(i/(pts.length-1));c.fillText(p.date.split(' ')[1],x,H-6)});
+  c.beginPath();pts.forEach((p,i)=>{const x=pad.l+cW*(i/(pts.length-1));const y=pad.t+cH*(1-(p.val-d.min)/(d.max-d.min));i===0?c.moveTo(x,y):c.lineTo(x,y)});
+  c.strokeStyle=d.color;c.lineWidth=2.5;c.lineJoin='round';c.stroke();
+  c.lineTo(pad.l+cW,pad.t+cH);c.lineTo(pad.l,pad.t+cH);c.closePath();
+  const grad=c.createLinearGradient(0,pad.t,0,pad.t+cH);grad.addColorStop(0,d.color+'30');grad.addColorStop(1,d.color+'02');c.fillStyle=grad;c.fill();
+  pts.forEach((p,i)=>{const x=pad.l+cW*(i/(pts.length-1));const y=pad.t+cH*(1-(p.val-d.min)/(d.max-d.min));const inR=p.val>=d.tLo&&p.val<=d.tHi;c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fillStyle=inR?d.color:'#f59e0b';c.fill();c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.fillStyle='#060a10';c.fill()});
+}
+
+// ═══ Gauge ═══
+const gcv=document.getElementById('gaugeCanvas');const gctx=gcv.getContext('2d');const GW=176,GC=GW/2,GR=70,GLW=10;
+function drawG(p,c1,c2){gctx.clearRect(0,0,GW,GW);gctx.beginPath();gctx.arc(GC,GC,GR,-Math.PI*.75,Math.PI*.75);gctx.strokeStyle='#151d2a';gctx.lineWidth=GLW;gctx.lineCap='round';gctx.stroke();const la=-Math.PI*.75+(Math.PI*1.5)*(82/100);gctx.beginPath();gctx.arc(GC,GC,GR,-Math.PI*.75,la);gctx.strokeStyle='rgba(34,197,94,0.08)';gctx.lineWidth=GLW;gctx.lineCap='round';gctx.stroke();const tx=GC+GR*Math.cos(la),ty=GC+GR*Math.sin(la);gctx.beginPath();gctx.arc(tx,ty,2,0,Math.PI*2);gctx.fillStyle='rgba(34,197,94,0.35)';gctx.fill();if(p>0){const a=-Math.PI*.75+(Math.PI*1.5)*(p/100);const g=gctx.createLinearGradient(0,0,GW,GW);g.addColorStop(0,c1);g.addColorStop(1,c2);gctx.beginPath();gctx.arc(GC,GC,GR,-Math.PI*.75,a);gctx.strokeStyle=g;gctx.lineWidth=GLW;gctx.lineCap='round';gctx.stroke()}}
+drawG(0,'#414d5e','#414d5e');
+function animG(tp,c1,c2){const st=S.animScore,d=tp-st,dur=600,t0=performance.now();function step(n){const t=Math.min((n-t0)/dur,1);const e=t<.5?2*t*t:-1+(4-2*t)*t;drawG(st+d*e,c1,c2);if(t<1)requestAnimationFrame(step);else S.animScore=tp}requestAnimationFrame(step)}
+
+// ═══ Evaluators ═══
+const Ch={
+  fc:{w:35,eval(v){if(v<1)return{l:'crit',s:5,t:`<span class="tag uv">UV ${env.uv}</span><span class="tag temp">${env.temp}°</span> Critical.<div class="dose">⚡ <div><strong>Shock: 2 lbs cal-hypo/15K gal.</strong></div></div>`};if(v<4)return{l:'warn',s:20,t:`<span class="tag uv">UV ${env.uv}</span> Below target.<div class="dose">💧 <div><strong>${((4-v)*1.5).toFixed(1)} oz liquid Cl/10K gal.</strong></div></div>`};if(v<=8)return{l:'ok',s:35,t:`<span class="tag stable">In range</span> ${v>=6?'Strong.':'Lower end.'} ~1-2 ppm/day drop at ${env.temp}°.`};return{l:'warn',s:25,t:`<span class="tag action">High</span>`}}},
+  cc:{w:0,eval(v){if(v<=0.5)return{l:'ok',s:0,t:`<span class="tag stable">Clear</span>`};return{l:'warn',s:0,t:`<span class="tag action">Chloramines</span> Shock to break down.`}}},
+  ph:{w:30,eval(v){const fc=S.readings.fc;if(v<7.0)return{l:'crit',s:5,t:`<span class="tag action">Low</span> Corrosive.<div class="dose">💧 <div><strong>Soda ash: ~6 oz/10K gal</strong></div></div>`};if(v<7.2)return{l:'warn',s:22,t:`<span class="tag action">Slightly low</span>`};if(v<=7.8){let x='';if(fc!==undefined&&fc>=4)x=' <span class="tag cross">+ FC</span> Great combo.';return{l:'ok',s:30,t:`<span class="tag stable">Ideal</span>${x}`}};return{l:'warn',s:18,t:`<span class="tag action">High</span><div class="dose">💧 <div><strong>Muriatic acid: ~8 oz/10K gal</strong></div></div>`}}},
+  alk:{w:20,eval(v){const ph=S.readings.ph;if(v<40)return{l:'warn',s:8,t:`<span class="tag action">Low buffer</span><div class="dose">💧 <div><strong>Baking soda: ~1.5 lbs/10K gal</strong></div></div>`};if(v>=50&&v<=90){let n='';if(ph!==undefined&&ph>=7.2&&ph<=7.8)n=' <span class="tag cross">+ pH</span> Keeping pH locked.';return{l:'ok',s:20,t:`<span class="tag stable">Good</span> ${v} ppm.${n}`}};if(v>90)return{l:'warn',s:14,t:`<span class="tag action">High</span>`};return{l:'warn',s:15,t:`<span class="tag action">Slightly low</span>`}}},
+  cya:{w:15,eval(v){if(v<20)return{l:'warn',s:5,t:`<span class="tag uv">UV ${env.uv}</span> No shield.<div class="dose">💧 <div><strong>Cyanuric acid: ~13 oz/10K gal</strong></div></div>`};if(v>=30&&v<=60)return{l:'ok',s:15,t:`<span class="tag stable">UV shield active</span>`};if(v>80)return{l:'warn',s:5,t:`<span class="tag action">Chlorine lock</span>`};return{l:'warn',s:10,t:`<span class="tag action">Getting high</span>`}}}
+};
+
+KEYS.forEach(k=>{const inp=document.getElementById(`input-${k}`);let db;inp.addEventListener('input',()=>{clearTimeout(db);db=setTimeout(()=>proc(k),350)})});
+
+function proc(k){const v=parseFloat(document.getElementById(`input-${k}`).value);if(isNaN(v)){if(S.readings[k]!==undefined){delete S.readings[k];S.count--;rCard(k);hI(k);uScore();uCust()}return}const wn=S.readings[k]===undefined;S.readings[k]=v;if(wn)S.count++;aCard(k);sI(k);KEYS.forEach(ok=>{if(ok!==k&&S.readings[ok]!==undefined){aCard(ok);sI(ok)}});uScore();uCust();const pc=PRI.filter(pk=>S.readings[pk]!==undefined).length;if(pc>=2&&!S.sugShown)setTimeout(showSug,500)}
+
+function aCard(k){if(k==='cc')return;const r=Ch[k].eval(S.readings[k]);const c=document.getElementById(`card-${k}`),d=document.getElementById(`dot-${k}`);c.classList.remove('entered','warn-s','crit-s');d.classList.remove('ok','warn','crit');if(r.l==='ok'){c.classList.add('entered');d.classList.add('ok')}else if(r.l==='warn'){c.classList.add('warn-s');d.classList.add('warn')}else{c.classList.add('crit-s');d.classList.add('crit')}}
+function rCard(k){if(k==='cc')return;document.getElementById(`card-${k}`).classList.remove('entered','warn-s','crit-s');document.getElementById(`dot-${k}`).classList.remove('ok','warn','crit')}
+function sI(k){const r=Ch[k].eval(S.readings[k]);document.getElementById('intelEmpty').style.display='none';const ic=document.getElementById(`ic-${k}`),f=document.getElementById(`icf-${k}`);f.className='ic-for';f.classList.add(r.l==='ok'?'ok':r.l==='warn'?'warn':'crit');document.getElementById(`ics-${k}`).textContent=r.l==='ok'?'✓ In range':r.l==='warn'?'⚠ Attention':'✕ Critical';document.getElementById(`icb-${k}`).innerHTML=r.t;ic.classList.add('vis')}
+function hI(k){document.getElementById(`ic-${k}`).classList.remove('vis');if(!KEYS.some(key=>S.readings[key]!==undefined))document.getElementById('intelEmpty').style.display=''}
+function uCust(){const phM=document.getElementById('phMarker');if(S.readings.ph!==undefined){const p=Math.max(0,Math.min(100,((S.readings.ph-6.8)/(8.2-6.8))*100));phM.style.left=`calc(${p}% - 1.5px)`;phM.classList.add('vis');phM.style.background=Ch.ph.eval(S.readings.ph).l==='ok'?'var(--green)':'var(--amber)'}else phM.classList.remove('vis');const bf=document.getElementById('bufFill');if(S.readings.alk!==undefined){bf.style.width=Math.max(0,Math.min(100,(S.readings.alk/120)*100))+'%';bf.className='buf-fill '+(Ch.alk.eval(S.readings.alk).l==='ok'?'ok':'warn')}else{bf.style.width='0%';bf.className='buf-fill'}const si=document.getElementById('shieldIcon'),st=document.getElementById('shieldText');if(S.readings.cya!==undefined){const r=Ch.cya.eval(S.readings.cya);if(r.l==='ok'){si.classList.add('active');st.textContent='UV shield active';st.style.color='var(--green)'}else{si.classList.remove('active');st.textContent=S.readings.cya>60?'Too high':'UV exposed';st.style.color='var(--amber)'}}else{si.classList.remove('active');st.textContent='UV protection';st.style.color='var(--t3)'}}
+function uScore(){let t=0,m=0;PRI.forEach(k=>{m+=Ch[k].w;if(S.readings[k]!==undefined)t+=Ch[k].eval(S.readings[k]).s});const el=document.getElementById('gScore'),bar=document.getElementById('barFill'),lab=document.getElementById('testedLabel'),glow=document.getElementById('waterGlow');const pc=PRI.filter(k=>S.readings[k]!==undefined).length;if(pc===0){el.textContent='— —';el.className='g-score';bar.style.width='0%';bar.className='gi-bar-fill';lab.textContent='Tap a card to start';glow.classList.remove('on');animG(0,'#414d5e','#414d5e');return}const p=Math.round((t/m)*100);el.textContent=p;el.className='g-score live';bar.style.width=p+'%';if(p>=75){bar.className='gi-bar-fill ok';animG(p,'#22c55e','#2dd4bf');glow.classList.add('on')}else if(p>=45){bar.className='gi-bar-fill warn';animG(p,'#f59e0b','#22c55e');glow.classList.remove('on')}else{bar.className='gi-bar-fill low';animG(p,'#ef4444','#f59e0b');glow.classList.remove('on')}lab.textContent=`${pc}/4 primary${pc>=4?' · All ✓':' · testing...'}`;if(pc>=4)lab.style.color='var(--green)'}
+function showSug(){S.sugShown=true;const el=document.getElementById('sugCard'),txt=document.getElementById('sugText');let s='';if(!S.readings.cya&&S.readings.fc!==undefined&&S.readings.fc<4)s=`Chlorine low — test <strong>CYA</strong> to check UV root cause.`;else if(!S.readings.alk&&S.readings.ph!==undefined&&(S.readings.ph<7.2||S.readings.ph>7.8))s=`pH off — check <strong>Alkalinity</strong>.`;else s=`<strong>Calcium Hardness</strong> never tested.`;txt.innerHTML=s;el.classList.add('vis')}
+</script>
+</body>
+</html>

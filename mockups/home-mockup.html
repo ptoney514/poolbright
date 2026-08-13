@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PoolBright — Home reimagine mockup</title>
+<style>
+  :root {
+    --bg: #F7FAFB;
+    --surface: #FFFFFF;
+    --primary-aqua: #2BA8C9;
+    --deep-pool: #0F4C5C;
+    --mint: #7FD1A8;
+    --amber: #F2C063;
+    --coral: #EF7D6A;
+    --sand: #F2E6D0;
+    --text-primary: #0F1A1F;
+    --text-secondary: #5C6E76;
+    --text-tertiary: #8AA0A8;
+    --shadow: 0 4px 16px rgba(0,0,0,0.06);
+    --radius-card: 20px;
+    --radius-tile: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0E1418;
+      --surface: #161C20;
+      --text-primary: #E8EEF1;
+      --text-secondary: #9AAAB2;
+      --text-tertiary: #7A8C95;
+      --shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    background: linear-gradient(135deg, #d3e6ec 0%, #f3eee2 100%);
+    min-height: 100vh;
+    padding: 32px 16px;
+    color: var(--text-primary);
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: linear-gradient(135deg, #0a1518 0%, #1a1612 100%); }
+  }
+
+  .canvas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 32px;
+    justify-content: center;
+    align-items: flex-start;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  .device {
+    width: 390px;
+    height: 844px;
+    background: var(--bg);
+    border-radius: 56px;
+    border: 10px solid #1a1a1a;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.25), inset 0 0 0 2px #2a2a2a;
+    overflow: hidden;
+    position: relative;
+  }
+  .device::before {
+    content: "";
+    position: absolute;
+    top: 12px; left: 50%;
+    transform: translateX(-50%);
+    width: 120px; height: 30px;
+    background: #1a1a1a;
+    border-radius: 20px;
+    z-index: 100;
+  }
+
+  .label {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 13px;
+    color: rgba(0,0,0,0.55);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  @media (prefers-color-scheme: dark) {
+    .label { color: rgba(255,255,255,0.55); }
+  }
+
+  .screen {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow-y: auto;
+    padding: 56px 20px 100px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .screen::-webkit-scrollbar { width: 0; }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-aqua), var(--deep-pool));
+    display: flex; align-items: center; justify-content: center;
+    color: white;
+    font-size: 14px;
+  }
+  .header-text { flex: 1; }
+  .header-text .name { font-weight: 600; font-size: 17px; }
+  .header-text .sub { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+  .gear {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-secondary);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    font-size: 16px;
+  }
+
+  /* HERO */
+  .hero {
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    padding: 28px 16px;
+    box-shadow: var(--shadow);
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .donut-wrap {
+    width: 200px; height: 200px;
+    margin: 0 auto 24px;
+    position: relative;
+  }
+  .donut-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut-track { fill: none; stroke: rgba(43,168,201,0.12); stroke-width: 18; }
+  .donut-arc {
+    fill: none;
+    stroke: url(#scoreGradient);
+    stroke-width: 18;
+    stroke-linecap: round;
+    stroke-dasharray: 565.48;
+    stroke-dashoffset: 73.5; /* 87% filled: 565.48 * (1 - 0.87) */
+  }
+  .donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .donut-score {
+    font-family: -apple-system, "SF Pro Rounded", sans-serif;
+    font-size: 64px; font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+  .donut-label {
+    font-size: 14px; font-weight: 600;
+    color: var(--primary-aqua);
+    margin-top: 4px;
+  }
+  .donut-suffix {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
+
+  .balance-rings {
+    display: flex; justify-content: space-around;
+    padding: 0 8px;
+  }
+  .balance-ring {
+    text-align: center;
+  }
+  .ring-svg {
+    width: 60px; height: 60px;
+    transform: rotate(-90deg);
+  }
+  .ring-track { fill: none; stroke-width: 7; }
+  .ring-arc { fill: none; stroke-width: 7; stroke-linecap: round; }
+  .ring-num {
+    margin-top: -42px;
+    font-family: -apple-system, "SF Pro Rounded", sans-serif;
+    font-size: 16px; font-weight: 600;
+    color: var(--text-primary);
+  }
+  .ring-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 26px;
+    font-weight: 500;
+  }
+
+  /* ACTION ROW */
+  .action-row {
+    display: flex; gap: 12px;
+    margin-bottom: 20px;
+  }
+  .btn {
+    flex: 1;
+    border: none;
+    padding: 14px;
+    font-size: 15px; font-weight: 600;
+    border-radius: 999px;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: var(--primary-aqua); color: white;
+  }
+  .btn-secondary {
+    background: transparent; color: var(--primary-aqua);
+    border: 1.5px solid var(--primary-aqua);
+  }
+
+  /* SECTION */
+  .section-title {
+    font-size: 20px; font-weight: 600;
+    margin: 8px 0 12px;
+  }
+
+  /* INSIGHT */
+  .insight {
+    background: rgba(242,230,208,0.55);
+    border: 1px solid rgba(43,168,201,0.16);
+    border-radius: var(--radius-card);
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .insight { background: rgba(242,230,208,0.10); }
+  }
+  .insight-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 17px; font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .insight-head .ico { color: var(--primary-aqua); }
+  .insight-body {
+    font-size: 15px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .insight-cta {
+    margin-top: 12px;
+    text-align: right;
+  }
+  .insight-cta button {
+    background: rgba(43,168,201,0.14);
+    color: var(--deep-pool);
+    border: none;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  @media (prefers-color-scheme: dark) {
+    .insight-cta button { color: var(--primary-aqua); }
+  }
+
+  /* VITALS */
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .vital {
+    background: var(--surface);
+    border-radius: var(--radius-tile);
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .vital-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .vital-name {
+    font-size: 13px; font-weight: 600;
+    color: var(--text-secondary);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pill {
+    font-size: 11px; font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+  }
+  .pill-ok    { background: rgba(127,209,168,0.18); color: #2d8b5a; }
+  .pill-watch { background: rgba(242,192,99,0.20);  color: #9a6b1f; }
+  .pill-act   { background: rgba(239,125,106,0.20); color: #b94a35; }
+  .pill-neutral { background: rgba(138,160,168,0.18); color: var(--text-tertiary); }
+  @media (prefers-color-scheme: dark) {
+    .pill-ok    { color: #9be3bd; }
+    .pill-watch { color: #f5d18a; }
+    .pill-act   { color: #ffa493; }
+  }
+  .vital-value {
+    font-family: -apple-system, "SF Pro Rounded", sans-serif;
+    font-size: 24px; font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .vital-value .unit {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-left: 4px;
+    font-weight: 500;
+  }
+  .spark {
+    height: 28px; width: 100%;
+  }
+
+  /* DOSES */
+  .doses {
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    padding: 8px 16px;
+    box-shadow: var(--shadow);
+  }
+  .dose {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+  }
+  .dose:last-child { border-bottom: none; }
+  @media (prefers-color-scheme: dark) {
+    .dose { border-bottom-color: rgba(255,255,255,0.08); }
+  }
+  .dose-ico {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(43,168,201,0.12);
+    color: var(--primary-aqua);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dose-text { flex: 1; }
+  .dose-text .head { font-size: 15px; font-weight: 600; }
+  .dose-text .meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .delta {
+    font-size: 12px; font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+  }
+  .delta-pos { background: rgba(127,209,168,0.18); color: #2d8b5a; }
+  .delta-neg { background: rgba(239,125,106,0.20); color: #b94a35; }
+  @media (prefers-color-scheme: dark) {
+    .delta-pos { color: #9be3bd; }
+    .delta-neg { color: #ffa493; }
+  }
+
+  /* TAB BAR */
+  .tabbar {
+    position: absolute;
+    bottom: 16px;
+    left: 20px; right: 20px;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 28px;
+    padding: 10px 16px;
+    display: flex;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.10);
+    border: 0.5px solid rgba(0,0,0,0.05);
+    z-index: 50;
+  }
+  @media (prefers-color-scheme: dark) {
+    .tabbar { background: rgba(22,28,32,0.92); border-color: rgba(255,255,255,0.06); }
+  }
+  .tab {
+    flex: 1;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 11px; font-weight: 500;
+    cursor: pointer;
+  }
+  .tab svg { display: block; margin: 0 auto 4px; }
+  .tab.active { color: var(--primary-aqua); }
+
+  /* ===== LOG SCREEN BITS ===== */
+  .log-h1 {
+    font-size: 24px; font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .log-sub {
+    font-size: 13px; color: var(--text-secondary);
+    margin-bottom: 20px;
+  }
+  .entry-card {
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    padding: 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 24px;
+  }
+  .entry-row {
+    display: flex; gap: 12px;
+    margin-bottom: 12px;
+  }
+  .entry-field {
+    flex: 1;
+    background: var(--bg);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .entry-field .lbl {
+    font-size: 12px; font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+  .entry-field .val {
+    font-family: "SF Pro Rounded", -apple-system, sans-serif;
+    font-size: 28px; font-weight: 600;
+  }
+  .entry-field .val .u {
+    font-size: 12px; color: var(--text-secondary);
+    margin-left: 4px; font-weight: 500;
+  }
+  .more-toggle {
+    color: var(--primary-aqua);
+    font-size: 14px; font-weight: 600;
+    margin-bottom: 16px;
+    cursor: pointer;
+  }
+  .save-btn {
+    width: 100%;
+    padding: 14px;
+    background: var(--primary-aqua);
+    color: white;
+    border: none;
+    border-radius: 999px;
+    font-size: 15px; font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .mission-row {
+    display: flex; gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin: 0 -20px 24px;
+    padding-left: 20px; padding-right: 20px;
+    scroll-snap-type: x mandatory;
+  }
+  .mission-row::-webkit-scrollbar { height: 0; }
+  .mission {
+    flex: 0 0 180px;
+    height: 160px;
+    border-radius: var(--radius-card);
+    padding: 16px;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    scroll-snap-align: start;
+  }
+  .mission::after {
+    content: "";
+    position: absolute;
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.10);
+    right: -50px; top: 30px;
+  }
+  .mission .ico {
+    width: 38px; height: 38px;
+    background: rgba(255,255,255,0.18);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1;
+  }
+  .mission .title {
+    font-size: 17px; font-weight: 600;
+    z-index: 1;
+  }
+  .mission .dur {
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+    margin-top: 2px;
+    z-index: 1;
+  }
+  .m1 { background: linear-gradient(135deg, #2BA8C9, #0F4C5C); }
+  .m2 { background: linear-gradient(135deg, #7FD1A8, #0F4C5C); }
+  .m3 { background: linear-gradient(135deg, #F2C063, #EF7D6A); }
+  .m4 { background: linear-gradient(135deg, #2BA8C9, #7FD1A8); }
+</style>
+</head>
+<body>
+
+<div class="canvas">
+
+  <!-- ============== TODAY ============== -->
+  <div>
+    <div class="device">
+      <svg width="0" height="0" style="position:absolute">
+        <defs>
+          <linearGradient id="scoreGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%"  stop-color="#2BA8C9"/>
+            <stop offset="100%" stop-color="#0F4C5C"/>
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <div class="screen">
+        <!-- header -->
+        <div class="header">
+          <div class="avatar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2c-3 5-6 8-6 12a6 6 0 0012 0c0-4-3-7-6-12z" fill="white"/>
+            </svg>
+          </div>
+          <div class="header-text">
+            <div class="name">Backyard Pool</div>
+            <div class="sub">Tested 4 hrs ago</div>
+          </div>
+          <div class="gear">⚙</div>
+        </div>
+
+        <!-- hero -->
+        <div class="hero">
+          <div class="donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 200 200">
+              <circle class="donut-track" cx="100" cy="100" r="90"/>
+              <circle class="donut-arc" cx="100" cy="100" r="90"/>
+            </svg>
+            <div class="donut-center">
+              <div class="donut-score">87</div>
+              <div class="donut-label">Excellent</div>
+              <div class="donut-suffix">/ 100</div>
+            </div>
+          </div>
+
+          <div class="balance-rings">
+            <div class="balance-ring">
+              <svg class="ring-svg" viewBox="0 0 60 60">
+                <circle class="ring-track" cx="30" cy="30" r="24" stroke="rgba(43,168,201,0.18)"/>
+                <circle class="ring-arc"   cx="30" cy="30" r="24" stroke="#2BA8C9"
+                        stroke-dasharray="150.8" stroke-dashoffset="57.3"/>
+              </svg>
+              <div class="ring-num">62</div>
+              <div class="ring-label">Sanitizer</div>
+            </div>
+            <div class="balance-ring">
+              <svg class="ring-svg" viewBox="0 0 60 60">
+                <circle class="ring-track" cx="30" cy="30" r="24" stroke="rgba(127,209,168,0.18)"/>
+                <circle class="ring-arc"   cx="30" cy="30" r="24" stroke="#7FD1A8"
+                        stroke-dasharray="150.8" stroke-dashoffset="7.5"/>
+              </svg>
+              <div class="ring-num">95</div>
+              <div class="ring-label">pH / TA</div>
+            </div>
+            <div class="balance-ring">
+              <svg class="ring-svg" viewBox="0 0 60 60">
+                <circle class="ring-track" cx="30" cy="30" r="24" stroke="rgba(242,192,99,0.20)"/>
+                <circle class="ring-arc"   cx="30" cy="30" r="24" stroke="#F2C063"
+                        stroke-dasharray="150.8" stroke-dashoffset="18.1"/>
+              </svg>
+              <div class="ring-num">88</div>
+              <div class="ring-label">Stabilizer</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- action row -->
+        <div class="action-row">
+          <button class="btn btn-primary">+ Log reading</button>
+          <button class="btn btn-secondary">⚑ Start mission</button>
+        </div>
+
+        <!-- section -->
+        <div class="section-title">Here's how your pool is today</div>
+
+        <div class="insight">
+          <div class="insight-head">
+            <span class="ico">✦</span>
+            Chlorine dropped overnight
+          </div>
+          <div class="insight-body">
+            Yesterday hit 94°F — your sanitizer burned off faster than usual.
+            Add 12 oz of liquid chlorine tonight to stay ahead.
+          </div>
+          <div class="insight-cta">
+            <button>Add 12 oz to log</button>
+          </div>
+        </div>
+
+        <!-- vitals -->
+        <div class="section-title">Vitals</div>
+        <div class="vitals-grid">
+
+          <div class="vital">
+            <div class="vital-head">
+              <div class="vital-name">💧 FC</div>
+              <div class="pill pill-watch">Watch</div>
+            </div>
+            <div class="vital-value">2.4<span class="unit">ppm</span></div>
+            <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">
+              <path d="M0,4 C20,6 30,10 50,16 C70,22 85,24 100,26 L100,28 L0,28 Z"
+                    fill="rgba(242,192,99,0.28)"/>
+              <path d="M0,4 C20,6 30,10 50,16 C70,22 85,24 100,26"
+                    stroke="#F2C063" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="vital">
+            <div class="vital-head">
+              <div class="vital-name">◐ pH</div>
+              <div class="pill pill-ok">In range</div>
+            </div>
+            <div class="vital-value">7.6</div>
+            <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">
+              <path d="M0,16 C20,15 35,12 50,10 C70,9 85,11 100,11 L100,28 L0,28 Z"
+                    fill="rgba(127,209,168,0.28)"/>
+              <path d="M0,16 C20,15 35,12 50,10 C70,9 85,11 100,11"
+                    stroke="#7FD1A8" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="vital">
+            <div class="vital-head">
+              <div class="vital-name">≋ TA</div>
+              <div class="pill pill-ok">In range</div>
+            </div>
+            <div class="vital-value">90<span class="unit">ppm</span></div>
+            <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">
+              <path d="M0,22 C20,20 40,16 60,12 C80,9 90,8 100,7 L100,28 L0,28 Z"
+                    fill="rgba(127,209,168,0.28)"/>
+              <path d="M0,22 C20,20 40,16 60,12 C80,9 90,8 100,7"
+                    stroke="#7FD1A8" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="vital">
+            <div class="vital-head">
+              <div class="vital-name">🛡 CYA</div>
+              <div class="pill pill-ok">In range</div>
+            </div>
+            <div class="vital-value">50<span class="unit">ppm</span></div>
+            <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">
+              <path d="M0,22 L30,22 L40,8 L100,8 L100,28 L0,28 Z"
+                    fill="rgba(127,209,168,0.28)"/>
+              <path d="M0,22 L30,22 L40,8 L100,8"
+                    stroke="#7FD1A8" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="vital">
+            <div class="vital-head">
+              <div class="vital-name">✦ CC</div>
+              <div class="pill pill-ok">In range</div>
+            </div>
+            <div class="vital-value">0.2<span class="unit">ppm</span></div>
+            <svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none">
+              <path d="M0,24 C20,22 35,26 50,24 C70,22 85,20 100,22 L100,28 L0,28 Z"
+                    fill="rgba(127,209,168,0.28)"/>
+              <path d="M0,24 C20,22 35,26 50,24 C70,22 85,20 100,22"
+                    stroke="#7FD1A8" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="vital">
+            <div class="vital-head">
+              <div class="vital-name">○ Salt</div>
+              <div class="pill pill-neutral">—</div>
+            </div>
+            <div class="vital-value">—</div>
+            <div class="spark" style="background: rgba(138,160,168,0.10); border-radius: 4px"></div>
+          </div>
+
+        </div>
+
+        <!-- doses -->
+        <div class="section-title">Recent doses</div>
+        <div class="doses">
+          <div class="dose">
+            <div class="dose-ico">💧</div>
+            <div class="dose-text">
+              <div class="head">16 oz Liquid chlorine</div>
+              <div class="meta">Tue 6:42 PM</div>
+            </div>
+            <div class="delta delta-pos">+2.4 ppm FC</div>
+          </div>
+          <div class="dose">
+            <div class="dose-ico">💧</div>
+            <div class="dose-text">
+              <div class="head">4 lbs Cyanuric acid</div>
+              <div class="meta">Sat 9:10 AM</div>
+            </div>
+            <div class="delta delta-pos">+20 ppm CYA</div>
+          </div>
+          <div class="dose">
+            <div class="dose-ico">💧</div>
+            <div class="dose-text">
+              <div class="head">12 oz Muriatic acid</div>
+              <div class="meta">Fri 7:55 PM</div>
+            </div>
+            <div class="delta delta-neg">−0.2 pH</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- tab bar -->
+      <div class="tabbar">
+        <div class="tab active">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-3 5-6 8-6 12a6 6 0 0012 0c0-4-3-7-6-12z"/></svg>
+          Today
+        </div>
+        <div class="tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          Log
+        </div>
+        <div class="tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>
+          Trends
+        </div>
+        <div class="tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-2v9h-5v-6h-4v6H5v-9H3z"/></svg>
+          Pool
+        </div>
+      </div>
+    </div>
+    <div class="label">Today</div>
+  </div>
+
+  <!-- ============== LOG ============== -->
+  <div>
+    <div class="device">
+      <div class="screen">
+        <div class="log-h1">Log a reading</div>
+        <div class="log-sub">Just FC and pH gets you most of the way.</div>
+
+        <div class="entry-card">
+          <div class="entry-row">
+            <div class="entry-field">
+              <div class="lbl">FC</div>
+              <div class="val">2.4<span class="u">ppm</span></div>
+            </div>
+            <div class="entry-field">
+              <div class="lbl">pH</div>
+              <div class="val">7.6</div>
+            </div>
+          </div>
+          <div class="more-toggle">+ More (TA, CYA, CC, Salt)</div>
+          <button class="save-btn">Save reading</button>
+        </div>
+
+        <div class="section-title">Treatment missions</div>
+        <div class="mission-row">
+          <div class="mission m1">
+            <div class="ico">⚡</div>
+            <div>
+              <div class="title">Shock & Swim</div>
+              <div class="dur">≈ 36 hrs</div>
+            </div>
+          </div>
+          <div class="mission m2">
+            <div class="ico">🍃</div>
+            <div>
+              <div class="title">Algae recovery</div>
+              <div class="dur">3 days</div>
+            </div>
+          </div>
+          <div class="mission m3">
+            <div class="ico">☀</div>
+            <div>
+              <div class="title">Open for season</div>
+              <div class="dur">2 days</div>
+            </div>
+          </div>
+          <div class="mission m4">
+            <div class="ico">✈</div>
+            <div>
+              <div class="title">Vacation mode</div>
+              <div class="dur">7 days</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">Recent activity</div>
+        <div class="doses">
+          <div class="dose">
+            <div class="dose-ico">💧</div>
+            <div class="dose-text">
+              <div class="head">16 oz Liquid chlorine</div>
+              <div class="meta">Tue 6:42 PM</div>
+            </div>
+            <div class="delta delta-pos">+2.4 ppm FC</div>
+          </div>
+          <div class="dose">
+            <div class="dose-ico">💧</div>
+            <div class="dose-text">
+              <div class="head">4 lbs Cyanuric acid</div>
+              <div class="meta">Sat 9:10 AM</div>
+            </div>
+            <div class="delta delta-pos">+20 ppm CYA</div>
+          </div>
+          <div class="dose">
+            <div class="dose-ico">💧</div>
+            <div class="dose-text">
+              <div class="head">12 oz Muriatic acid</div>
+              <div class="meta">Fri 7:55 PM</div>
+            </div>
+            <div class="delta delta-neg">−0.2 pH</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabbar">
+        <div class="tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-3 5-6 8-6 12a6 6 0 0012 0c0-4-3-7-6-12z"/></svg>
+          Today
+        </div>
+        <div class="tab active">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          Log
+        </div>
+        <div class="tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="14 7 21 7 21 14"/></svg>
+          Trends
+        </div>
+        <div class="tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-2v9h-5v-6h-4v6H5v-9H3z"/></svg>
+          Pool
+        </div>
+      </div>
+    </div>
+    <div class="label">Log</div>
+  </div>
+
+</div>
+</body>
+</html>

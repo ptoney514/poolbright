@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pool Co-Pilot v4</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#060a10;--card:#0c1019;--raised:#111822;--ibg:#0a0e16;
+    --bdr:rgba(255,255,255,0.055);--bdr2:rgba(255,255,255,0.1);
+    --t1:#e6ecf4;--t2:#768498;--t3:#414d5e;
+    --blue:#3b82f6;--teal:#2dd4bf;--amber:#f59e0b;--red:#ef4444;--green:#22c55e;--purple:#a78bfa;--sky:#38bdf8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);font-family:'Outfit',sans-serif;color:var(--t1);display:flex;justify-content:center;padding:20px;min-height:100vh}
+  .phone{width:393px;height:852px;background:var(--bg);border-radius:44px;border:2px solid rgba(255,255,255,0.07);overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 0 80px rgba(0,0,0,0.5)}
+  .top-bar{display:flex;justify-content:space-between;padding:14px 28px 0;font-size:14px;font-weight:600;flex-shrink:0}
+  .hdr{padding:12px 24px 2px;flex-shrink:0}
+  .hdr-row{display:flex;justify-content:space-between;align-items:center}
+  .pool-nm{font-size:21px;font-weight:700;letter-spacing:-0.3px}
+  .pool-sub{font-size:11px;color:var(--t3);margin-top:1px}
+  .gear{font-size:18px;cursor:pointer;opacity:0.4}
+
+  .ctx{display:flex;gap:5px;padding:4px 24px 4px;overflow-x:auto;flex-shrink:0}
+  .ctx-c{flex-shrink:0;display:flex;align-items:center;gap:4px;padding:3px 8px;background:var(--card);border:1px solid var(--bdr);border-radius:8px;font-size:10px;color:var(--t2)}
+  .ctx-v{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--t1);font-size:11px}
+
+  /* ═══ GAUGE ═══ */
+  .gauge-area{flex-shrink:0;padding:6px 24px 4px;display:flex;align-items:center;gap:14px}
+  .gauge-ring{position:relative;width:90px;height:90px;flex-shrink:0}
+  .gauge-ring canvas{width:90px;height:90px;border-radius:50%}
+  .gauge-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+  .g-score{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;line-height:1;color:var(--t3);transition:color 0.6s}
+  .g-score.live{color:var(--t1)}
+  .g-label{font-size:8px;color:var(--t3);letter-spacing:1px;text-transform:uppercase;margin-top:1px}
+  .water-glow{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1s;background:radial-gradient(circle at 40% 60%,rgba(45,212,191,0.15),transparent 70%)}
+  .water-glow.on{opacity:1;animation:shimmer 3s ease-in-out infinite}
+  @keyframes shimmer{0%,100%{background:radial-gradient(circle at 40% 60%,rgba(45,212,191,0.15),transparent 70%)}50%{background:radial-gradient(circle at 55% 45%,rgba(59,130,246,0.12),transparent 70%)}}
+
+  .gauge-info{flex:1;min-width:0}
+  .gi-last{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .gi-last-score{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;background:rgba(34,197,94,0.08);color:var(--green)}
+  .gi-last-date{font-size:10px;color:var(--t3)}
+  .gi-streak{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--t2);margin-bottom:5px}
+  .streak-dots{display:flex;gap:3px}
+  .sd{width:6px;height:6px;border-radius:50%;border:1.5px solid var(--t3)}
+  .sd.f{background:var(--green);border-color:var(--green)}
+  .sd.p{background:var(--amber);border-color:var(--amber)}
+  .gi-bar-wrap{height:4px;background:#141a24;border-radius:2px;overflow:hidden}
+  .gi-bar-fill{height:100%;border-radius:2px;width:0%;transition:width 0.8s,background 0.4s;background:var(--t3)}
+  .gi-bar-fill.ok{background:linear-gradient(90deg,var(--green),var(--teal))}
+  .gi-bar-fill.warn{background:linear-gradient(90deg,var(--amber),var(--green))}
+  .gi-bar-fill.low{background:linear-gradient(90deg,var(--red),var(--amber))}
+  .gi-tested{font-size:9px;color:var(--t3);margin-top:3px}
+
+  /* ═══ FEED ═══ */
+  .feed{flex:1;overflow-y:auto;padding:4px 18px 16px}
+
+  /* ═══ CARD GRID — fixed size ═══ */
+  .chem-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+  .gc{
+    background:var(--card);border:1px solid var(--bdr);border-radius:14px;
+    padding:14px;position:relative;overflow:hidden;
+    transition:border-color 0.3s;
+    display:flex;flex-direction:column;
+    min-height:120px;
+  }
+  .gc.entered{border-color:rgba(34,197,94,0.18)}
+  .gc.warn-s{border-color:rgba(245,158,11,0.2)}
+  .gc.crit-s{border-color:rgba(239,68,68,0.2)}
+
+  /* subtle glow on status */
+  .gc::after{content:'';position:absolute;top:-30px;right:-30px;width:80px;height:80px;border-radius:50%;filter:blur(28px);opacity:0;transition:opacity 0.4s;pointer-events:none}
+  .gc.entered::after{opacity:1;background:rgba(34,197,94,0.08)}
+  .gc.warn-s::after{opacity:1;background:rgba(245,158,11,0.08)}
+  .gc.crit-s::after{opacity:1;background:rgba(239,68,68,0.08)}
+
+  .gc-top{display:flex;align-items:center;gap:7px;margin-bottom:auto}
+  .gc-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0;background:var(--t3);opacity:0.5;transition:all 0.3s}
+  .gc-dot.ok{background:var(--green);opacity:1}
+  .gc-dot.warn{background:var(--amber);opacity:1}
+  .gc-dot.crit{background:var(--red);opacity:1}
+  .gc-name{font-size:12px;font-weight:500;color:var(--t2);transition:color 0.3s}
+  .gc.entered .gc-name,.gc.warn-s .gc-name,.gc.crit-s .gc-name{color:var(--t1)}
+
+  .gc-body{margin-top:8px}
+  .gc-val-row{display:flex;align-items:baseline;gap:4px}
+  .gc-input{
+    width:70px;padding:0;background:transparent;border:none;
+    color:var(--t3);font-family:'JetBrains Mono',monospace;
+    font-size:28px;font-weight:700;outline:none;transition:color 0.3s;
+  }
+  .gc-input::placeholder{color:var(--t3);opacity:0.4}
+  .gc-input:focus{color:var(--t1)}
+  .gc.entered .gc-input{color:var(--green)}
+  .gc.warn-s .gc-input{color:var(--amber)}
+  .gc.crit-s .gc-input{color:var(--red)}
+  .gc-unit{font-size:10px;color:var(--t3);margin-bottom:4px}
+  .gc-target{font-size:9px;color:var(--t3);opacity:0.6;margin-top:2px}
+
+  /* ── FC card: paired with CC ── */
+  .cc-sub{
+    display:flex;align-items:center;gap:5px;
+    margin-top:8px;padding-top:8px;
+    border-top:1px solid var(--bdr);
+  }
+  .cc-label{font-size:9px;color:var(--t3)}
+  .cc-input{
+    width:36px;padding:2px 4px;
+    background:var(--ibg);border:1px solid var(--bdr);border-radius:5px;
+    color:var(--t2);font-family:'JetBrains Mono',monospace;
+    font-size:11px;font-weight:600;text-align:center;outline:none;
+  }
+  .cc-input::placeholder{color:var(--t3);opacity:0.4;font-weight:400}
+  .cc-unit{font-size:8px;color:var(--t3)}
+
+  /* ── pH card: mini range vis ── */
+  .ph-range{
+    margin-top:8px;padding-top:8px;border-top:1px solid var(--bdr);
+    height:8px;position:relative;
+  }
+  .ph-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#ef4444 0%,#f59e0b 25%,#22c55e 40%,#22c55e 65%,#f59e0b 80%,#ef4444 100%);opacity:0.3}
+  .ph-marker{
+    position:absolute;top:0;width:3px;height:8px;border-radius:1.5px;
+    background:var(--t1);transition:left 0.4s;display:none;
+  }
+  .ph-marker.vis{display:block}
+
+  /* ── Alk card: buffer meter ── */
+  .buf-meter{
+    margin-top:8px;padding-top:8px;border-top:1px solid var(--bdr);
+    display:flex;align-items:center;gap:6px;
+  }
+  .buf-label{font-size:8px;color:var(--t3);letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap}
+  .buf-track{flex:1;height:4px;background:#141a24;border-radius:2px;overflow:hidden}
+  .buf-fill{height:100%;border-radius:2px;width:0%;transition:all 0.5s;background:var(--t3)}
+  .buf-fill.ok{background:var(--green)}
+  .buf-fill.warn{background:var(--amber)}
+
+  /* ── CYA card: shield icon ── */
+  .shield{
+    margin-top:8px;padding-top:8px;border-top:1px solid var(--bdr);
+    display:flex;align-items:center;gap:6px;
+    font-size:9px;color:var(--t3);
+  }
+  .shield-icon{font-size:14px;opacity:0.3;transition:opacity 0.3s}
+  .shield-icon.active{opacity:1}
+
+  /* ═══ INTELLIGENCE PANEL ═══ */
+  .intel{
+    margin-top:10px;
+    min-height:60px;
+    transition:all 0.3s;
+  }
+  .intel-empty{
+    text-align:center;padding:20px 16px;
+    color:var(--t3);font-size:12px;
+  }
+  .intel-empty-icon{font-size:24px;margin-bottom:6px;opacity:0.3}
+
+  .intel-card{
+    background:var(--card);border:1px solid var(--bdr);border-radius:14px;
+    padding:14px;margin-bottom:8px;
+    animation:fadeUp 0.4s ease;
+    display:none;
+  }
+  .intel-card.vis{display:block}
+
+  .ic-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .ic-for{
+    font-size:10px;font-weight:600;color:var(--t2);
+    padding:2px 8px;border-radius:5px;background:var(--raised);
+  }
+  .ic-for.ok{color:var(--green);background:rgba(34,197,94,0.06)}
+  .ic-for.warn{color:var(--amber);background:rgba(245,158,11,0.06)}
+  .ic-for.crit{color:var(--red);background:rgba(239,68,68,0.06)}
+  .ic-status{font-size:10px;color:var(--t3)}
+
+  .ic-body{font-size:11px;color:var(--t2);line-height:1.65}
+
+  .tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:8px;font-weight:600;letter-spacing:0.4px;text-transform:uppercase;padding:1px 5px;border-radius:3px;margin-right:3px;vertical-align:middle}
+  .tag.uv{background:rgba(251,191,36,0.12);color:var(--amber)}
+  .tag.temp{background:rgba(239,68,68,0.08);color:var(--red)}
+  .tag.stable{background:rgba(34,197,94,0.08);color:var(--green)}
+  .tag.action{background:rgba(59,130,246,0.1);color:var(--blue)}
+  .tag.cross{background:rgba(167,139,250,0.1);color:var(--purple)}
+  .tag.rain{background:rgba(56,189,248,0.1);color:var(--sky)}
+
+  .dose{margin-top:8px;padding:8px 10px;background:rgba(59,130,246,0.04);border-radius:8px;font-size:10px;color:var(--t2);display:flex;align-items:flex-start;gap:7px;border:1px solid rgba(59,130,246,0.06)}
+  .dose strong{color:var(--t1)}
+
+  /* ── Suggest nudge inside intel ── */
+  .intel-suggest{
+    background:linear-gradient(135deg,rgba(167,139,250,0.04),var(--card));
+    border:1px solid rgba(167,139,250,0.1);border-radius:14px;
+    padding:14px;margin-bottom:8px;display:none;animation:fadeUp 0.4s;
+  }
+  .intel-suggest.vis{display:block}
+  .is-row{display:flex;align-items:flex-start;gap:10px}
+  .is-icon{font-size:16px;margin-top:1px}
+  .is-text{font-size:11px;color:var(--t2);line-height:1.6;flex:1}
+  .is-text strong{color:var(--t1)}
+  .is-dismiss{font-size:10px;color:var(--t3);cursor:pointer;margin-top:6px;text-decoration:underline;opacity:0.6}
+  .is-dismiss:hover{opacity:1}
+
+  /* ── Done ── */
+  .intel-done{
+    background:var(--card);border:1px solid var(--bdr);border-radius:14px;
+    padding:16px;display:none;animation:fadeUp 0.5s;text-align:center;
+  }
+  .intel-done.vis{display:block}
+  .intel-done.good{border-color:rgba(34,197,94,0.12);background:linear-gradient(135deg,rgba(34,197,94,0.03),var(--card))}
+  .id-title{font-size:15px;font-weight:600}
+  .id-sub{font-size:11px;color:var(--t2);margin-top:6px;line-height:1.6}
+  .id-sub strong{color:var(--t1)}
+  .id-cta{margin-top:12px;padding:10px;background:var(--blue);border:none;border-radius:9px;color:#fff;font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;cursor:pointer;width:100%}
+
+  /* ═══ Bottom nav ═══ */
+  .bnav{flex-shrink:0;height:72px;background:linear-gradient(180deg,transparent,var(--bg) 30%);display:flex;align-items:center;justify-content:space-around;padding:0 20px 14px}
+  .nav-i{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;color:var(--t3);cursor:pointer}
+  .nav-i.act{color:var(--blue)}
+  .nav-ic{font-size:16px}
+  .nav-plus{width:42px;height:42px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;box-shadow:0 4px 16px rgba(59,130,246,0.3);margin-top:-6px}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @media(max-width:460px){body{padding:0}.phone{border-radius:0;border:none;width:100%;height:100vh}}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="top-bar"><span>4:22</span><span style="font-size:11px;color:var(--t3)">●●●○ 📶 🔋</span></div>
+
+  <div class="hdr"><div class="hdr-row"><div><div class="pool-nm">Mi Casa Pool</div><div class="pool-sub">15,000 gal · Salt chlorine</div></div><span class="gear">⚙</span></div></div>
+
+  <div class="ctx">
+    <div class="ctx-c">☀️ <span class="ctx-v">UV 7</span></div>
+    <div class="ctx-c">🌡 <span class="ctx-v">90°</span> next 3d</div>
+    <div class="ctx-c">🌧 <span class="ctx-v">0"</span> rain</div>
+    <div class="ctx-c">💨 <span class="ctx-v">8mph</span></div>
+  </div>
+
+  <div class="gauge-area">
+    <div class="gauge-ring">
+      <canvas id="gaugeCanvas" width="180" height="180"></canvas>
+      <div class="water-glow" id="waterGlow"></div>
+      <div class="gauge-center"><div class="g-score" id="gScore">— —</div><div class="g-label">Readiness</div></div>
+    </div>
+    <div class="gauge-info">
+      <div class="gi-last"><div class="gi-last-score">82</div><div class="gi-last-date">Feb 19 — 23d ago</div></div>
+      <div class="gi-streak"><div class="streak-dots"><div class="sd f"></div><div class="sd f"></div><div class="sd f"></div><div class="sd p"></div><div class="sd"></div></div><span>3 wk streak</span></div>
+      <div class="gi-bar-wrap"><div class="gi-bar-fill" id="barFill"></div></div>
+      <div class="gi-tested" id="testedLabel">Tap a card to start testing</div>
+    </div>
+  </div>
+
+  <div class="feed">
+
+    <!-- ═══ FIXED 2×2 GRID ═══ -->
+    <div class="chem-grid">
+
+      <!-- FC + CC paired -->
+      <div class="gc" id="card-fc">
+        <div class="gc-top">
+          <div class="gc-dot" id="dot-fc"></div>
+          <span class="gc-name">Free Chlorine</span>
+        </div>
+        <div class="gc-body">
+          <div class="gc-val-row">
+            <input class="gc-input" id="input-fc" type="number" step="0.1" placeholder="—" inputmode="decimal">
+            <span class="gc-unit">ppm</span>
+          </div>
+          <div class="gc-target">4.0 – 8.0</div>
+        </div>
+        <div class="cc-sub">
+          <span class="cc-label">CC</span>
+          <input class="cc-input" id="input-cc" type="number" step="0.1" placeholder="—" inputmode="decimal">
+          <span class="cc-unit">ppm</span>
+        </div>
+      </div>
+
+      <!-- pH with range vis -->
+      <div class="gc" id="card-ph">
+        <div class="gc-top">
+          <div class="gc-dot" id="dot-ph"></div>
+          <span class="gc-name">pH</span>
+        </div>
+        <div class="gc-body">
+          <div class="gc-val-row">
+            <input class="gc-input" id="input-ph" type="number" step="0.1" placeholder="—" inputmode="decimal">
+          </div>
+          <div class="gc-target">7.2 – 7.8</div>
+        </div>
+        <div class="ph-range">
+          <div class="ph-track"></div>
+          <div class="ph-marker" id="phMarker"></div>
+        </div>
+      </div>
+
+      <!-- Alkalinity with buffer meter -->
+      <div class="gc" id="card-alk">
+        <div class="gc-top">
+          <div class="gc-dot" id="dot-alk"></div>
+          <span class="gc-name">Alkalinity</span>
+        </div>
+        <div class="gc-body">
+          <div class="gc-val-row">
+            <input class="gc-input" id="input-alk" type="number" step="5" placeholder="—" inputmode="numeric">
+            <span class="gc-unit">ppm</span>
+          </div>
+          <div class="gc-target">50 – 90</div>
+        </div>
+        <div class="buf-meter">
+          <span class="buf-label">Buffer</span>
+          <div class="buf-track"><div class="buf-fill" id="bufFill"></div></div>
+        </div>
+      </div>
+
+      <!-- CYA with shield -->
+      <div class="gc" id="card-cya">
+        <div class="gc-top">
+          <div class="gc-dot" id="dot-cya"></div>
+          <span class="gc-name">CYA</span>
+        </div>
+        <div class="gc-body">
+          <div class="gc-val-row">
+            <input class="gc-input" id="input-cya" type="number" step="5" placeholder="—" inputmode="numeric">
+            <span class="gc-unit">ppm</span>
+          </div>
+          <div class="gc-target">30 – 60</div>
+        </div>
+        <div class="shield">
+          <span class="shield-icon" id="shieldIcon">🛡</span>
+          <span id="shieldText">UV protection</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══ INTELLIGENCE PANEL (below grid) ═══ -->
+    <div class="intel" id="intel">
+
+      <div class="intel-empty" id="intelEmpty">
+        <div class="intel-empty-icon">💧</div>
+        Enter a reading above — I'll analyze it with today's conditions
+      </div>
+
+      <!-- Dynamic cards inserted here -->
+      <div class="intel-card" id="ic-fc"><div class="ic-header"><span class="ic-for" id="icf-fc">Free Chlorine</span><span class="ic-status" id="ics-fc"></span></div><div class="ic-body" id="icb-fc"></div></div>
+      <div class="intel-card" id="ic-cc"><div class="ic-header"><span class="ic-for" id="icf-cc">Combined Cl</span><span class="ic-status" id="ics-cc"></span></div><div class="ic-body" id="icb-cc"></div></div>
+      <div class="intel-card" id="ic-ph"><div class="ic-header"><span class="ic-for" id="icf-ph">pH</span><span class="ic-status" id="ics-ph"></span></div><div class="ic-body" id="icb-ph"></div></div>
+      <div class="intel-card" id="ic-alk"><div class="ic-header"><span class="ic-for" id="icf-alk">Alkalinity</span><span class="ic-status" id="ics-alk"></span></div><div class="ic-body" id="icb-alk"></div></div>
+      <div class="intel-card" id="ic-cya"><div class="ic-header"><span class="ic-for" id="icf-cya">CYA</span><span class="ic-status" id="ics-cya"></span></div><div class="ic-body" id="icb-cya"></div></div>
+
+      <div class="intel-suggest" id="sugCard">
+        <div class="is-row">
+          <span class="is-icon">💡</span>
+          <div>
+            <div class="is-text" id="sugText"></div>
+            <div class="is-dismiss" onclick="this.closest('.intel-suggest').classList.remove('vis')">Not today</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="intel-done" id="doneCard">
+        <div class="id-title" id="doneTitle"></div>
+        <div class="id-sub" id="doneSub"></div>
+        <button class="id-cta">Save & View Full Report →</button>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="bnav">
+    <div class="nav-i act"><span class="nav-ic">🏠</span>Home</div>
+    <div class="nav-i"><span class="nav-ic">📊</span>Insights</div>
+    <div class="nav-plus">+</div>
+    <div class="nav-i"><span class="nav-ic">📈</span>History</div>
+    <div class="nav-i"><span class="nav-ic">💬</span>Ask AI</div>
+  </div>
+</div>
+
+<script>
+const S={readings:{},count:0,sugShown:false,animScore:0};
+const env={uv:7,temp:90,hot:true,sunny:true};
+const KEYS=['fc','cc','ph','alk','cya'];
+const PRIMARY=['fc','ph','alk','cya'];
+
+// ═══ Gauge ═══
+const cv=document.getElementById('gaugeCanvas');const gc=cv.getContext('2d');
+const W=180,Ce=W/2,Ra=72,LW=10;
+function drawG(pct,c1,c2){
+  gc.clearRect(0,0,W,W);
+  gc.beginPath();gc.arc(Ce,Ce,Ra,-Math.PI*0.75,Math.PI*0.75);gc.strokeStyle='#151d2a';gc.lineWidth=LW;gc.lineCap='round';gc.stroke();
+  const la=-Math.PI*0.75+(Math.PI*1.5)*(82/100);
+  gc.beginPath();gc.arc(Ce,Ce,Ra,-Math.PI*0.75,la);gc.strokeStyle='rgba(34,197,94,0.08)';gc.lineWidth=LW;gc.lineCap='round';gc.stroke();
+  const tx=Ce+Ra*Math.cos(la),ty=Ce+Ra*Math.sin(la);
+  gc.beginPath();gc.arc(tx,ty,2,0,Math.PI*2);gc.fillStyle='rgba(34,197,94,0.35)';gc.fill();
+  if(pct>0){const a=-Math.PI*0.75+(Math.PI*1.5)*(pct/100);const g=gc.createLinearGradient(0,0,W,W);g.addColorStop(0,c1);g.addColorStop(1,c2);gc.beginPath();gc.arc(Ce,Ce,Ra,-Math.PI*0.75,a);gc.strokeStyle=g;gc.lineWidth=LW;gc.lineCap='round';gc.stroke()}
+}
+drawG(0,'#414d5e','#414d5e');
+function animG(tp,c1,c2){const st=S.animScore,d=tp-st,dur=600,t0=performance.now();function step(n){const t=Math.min((n-t0)/dur,1);const e=t<.5?2*t*t:-1+(4-2*t)*t;drawG(st+d*e,c1,c2);if(t<1)requestAnimationFrame(step);else S.animScore=tp}requestAnimationFrame(step)}
+
+// ═══ Chemical logic ═══
+const C={
+  fc:{w:35,eval(v){
+    if(v<1)return{l:'crit',s:5,t:`<span class="tag uv">UV ${env.uv}</span><span class="tag temp">${env.temp}°</span> Critical — zero sanitizer. Algae risk is extreme at this temperature.<div class="dose">⚡ <div><strong>Shock: 2 lbs cal-hypo</strong> for 15K gal. Target 8+ ppm. Retest 24 hrs.</div></div>`};
+    if(v<4)return{l:'warn',s:20,t:`<span class="tag uv">UV ${env.uv}</span><span class="tag temp">${env.temp}°</span> Below target. High UV + heat = fast chlorine burn. Will keep dropping.<div class="dose">💧 <div><strong>${((4-v)*1.5).toFixed(1)} oz liquid chlorine/10K gal.</strong> Aim 6-7 ppm for heat buffer.</div></div>`};
+    if(v<=8){return{l:'ok',s:35,t:`<span class="tag stable">In range</span> ${v>=6?'Strong buffer.':'Lower end — watchful.'} At ${env.temp}°, expect ~1-2 ppm drop/day.`}}
+    return{l:'warn',s:25,t:`<span class="tag action">High</span> UV + heat will bring this down. No swimming until &lt;8.`};
+  }},
+  cc:{w:0,eval(v){
+    if(v<=0.5)return{l:'ok',s:0,t:`<span class="tag stable">Clear</span> No chloramine buildup. Water won't have that "pool smell."`};
+    if(v<=1)return{l:'warn',s:0,t:`<span class="tag action">Slightly elevated</span> Some chloramine present. If swimmers report eye irritation, a shock treatment will break these down.`};
+    return{l:'crit',s:0,t:`<span class="tag action">High</span> Chloramines at ${v} ppm — this causes the "chemical smell" and eye burn. Breakpoint chlorination needed: shock to 10× this CC reading.`};
+  }},
+  ph:{w:30,eval(v){
+    const fc=S.readings.fc;
+    if(v<7.0)return{l:'crit',s:5,t:`<span class="tag action">Low</span> Corrosive range — damages equipment and skin.${fc!==undefined&&fc<4?' <span class="tag cross">+ low Cl</span> Low pH boosts chlorine, but needs correction.':''}<div class="dose">💧 <div><strong>Soda ash: ~6 oz/10K gal</strong> to raise 0.2.</div></div>`};
+    if(v<7.2)return{l:'warn',s:22,t:`<span class="tag action">Slightly low</span>${env.hot?' Heat tends to push pH up — may self-correct.':' Small soda ash dose helps.'}`};
+    if(v<=7.8){let x='';if(fc!==undefined&&fc>=4)x=' <span class="tag cross">+ FC</span> Chlorine is most effective here — great combo.';return{l:'ok',s:30,t:`<span class="tag stable">Ideal</span> pH ${v}.${x}`}}
+    return{l:'warn',s:18,t:`<span class="tag action">High</span> Chlorine weakened above 7.8.${fc!==undefined&&fc<5?' <span class="tag cross">+ low Cl</span> <strong>Your low chlorine is even less effective at this pH.</strong>':''}<div class="dose">💧 <div><strong>Muriatic acid: ~8 oz/10K gal</strong> to lower 0.2.</div></div>`};
+  }},
+  alk:{w:20,eval(v){
+    const ph=S.readings.ph;
+    if(v<40)return{l:'warn',s:8,t:`<span class="tag action">Low buffer</span> pH will swing wildly.${ph!==undefined?' <span class="tag cross">+ pH</span> Explains your pH instability.':''}<div class="dose">💧 <div><strong>Baking soda: ~1.5 lbs/10K gal</strong> = +10 ppm.</div></div>`};
+    if(v>=50&&v<=90){let n='';if(ph!==undefined&&ph>=7.2&&ph<=7.8)n=' <span class="tag cross">+ pH</span> Keeping your pH locked in.';return{l:'ok',s:20,t:`<span class="tag stable">Good buffer</span> ${v} ppm — solid.${n}`}}
+    if(v>90)return{l:'warn',s:14,t:`<span class="tag action">High</span> Pushes pH up and resists correction. Muriatic acid lowers both.`};
+    return{l:'warn',s:15,t:`<span class="tag action">Slightly low</span> Consider baking soda if pH is also drifting.`};
+  }},
+  cya:{w:15,eval(v){
+    const fc=S.readings.fc;
+    if(v<20)return{l:'warn',s:5,t:`<span class="tag uv">UV ${env.uv}</span> Almost no UV shield. Chlorine loses 90% in 2 hrs of sun.${fc!==undefined&&fc<4?' <strong><span class="tag cross">Root cause?</span> Likely why FC is low.</strong>':''}<div class="dose">💧 <div><strong>Cyanuric acid: ~13 oz/10K gal</strong> = +10 ppm.</div></div>`};
+    if(v>=30&&v<=60)return{l:'ok',s:15,t:`<span class="tag stable">UV shield active</span> CYA ${v} — protecting chlorine.${env.sunny?' Key with sunny forecast.':''}`};
+    if(v>80)return{l:'warn',s:5,t:`<span class="tag action">Chlorine lock</span> CYA ${v} is trapping chlorine. Partial drain needed.`};
+    return{l:'warn',s:10,t:`<span class="tag action">Getting high</span> CYA ${v}. Switch to liquid chlorine if using trichlor.`};
+  }}
+};
+
+// ═══ Input handlers ═══
+KEYS.forEach(k=>{
+  const inp=document.getElementById(`input-${k}`);
+  let db;
+  inp.addEventListener('input',()=>{clearTimeout(db);db=setTimeout(()=>process(k),350)});
+});
+
+function process(k){
+  const v=parseFloat(document.getElementById(`input-${k}`).value);
+  if(isNaN(v)){
+    if(S.readings[k]!==undefined){delete S.readings[k];S.count--;resetCard(k);hideIntel(k);updateScore();updateCustom()}
+    return;
+  }
+  const wasNew=S.readings[k]===undefined;
+  S.readings[k]=v;
+  if(wasNew)S.count++;
+
+  applyCard(k);showIntel(k);
+
+  // Cross-ref others
+  KEYS.forEach(ok=>{if(ok!==k&&S.readings[ok]!==undefined){applyCard(ok);showIntel(ok)}});
+
+  updateScore();updateCustom();
+
+  const pc=PRIMARY.filter(pk=>S.readings[pk]!==undefined).length;
+  if(pc>=2&&!S.sugShown)setTimeout(showSug,500);
+  if(pc>=4)setTimeout(showDone,400);
+}
+
+function applyCard(k){
+  const v=S.readings[k];const r=C[k].eval(v);
+  if(k==='cc'){/* CC doesn't have its own grid card */return}
+  const card=document.getElementById(`card-${k}`);
+  const dot=document.getElementById(`dot-${k}`);
+  card.classList.remove('entered','warn-s','crit-s');
+  dot.classList.remove('ok','warn','crit');
+  if(r.l==='ok'){card.classList.add('entered');dot.classList.add('ok')}
+  else if(r.l==='warn'){card.classList.add('warn-s');dot.classList.add('warn')}
+  else{card.classList.add('crit-s');dot.classList.add('crit')}
+}
+
+function resetCard(k){
+  if(k==='cc')return;
+  const card=document.getElementById(`card-${k}`);
+  const dot=document.getElementById(`dot-${k}`);
+  card.classList.remove('entered','warn-s','crit-s');
+  dot.classList.remove('ok','warn','crit');
+}
+
+function showIntel(k){
+  const v=S.readings[k];const r=C[k].eval(v);
+  document.getElementById('intelEmpty').style.display='none';
+  const ic=document.getElementById(`ic-${k}`);
+  const icf=document.getElementById(`icf-${k}`);
+  const ics=document.getElementById(`ics-${k}`);
+  const icb=document.getElementById(`icb-${k}`);
+  icf.className='ic-for';
+  if(r.l==='ok')icf.classList.add('ok');
+  else if(r.l==='warn')icf.classList.add('warn');
+  else icf.classList.add('crit');
+  ics.textContent=r.l==='ok'?'✓ In range':r.l==='warn'?'⚠ Needs attention':'✕ Critical';
+  icb.innerHTML=r.t;
+  ic.classList.add('vis');
+}
+
+function hideIntel(k){
+  document.getElementById(`ic-${k}`).classList.remove('vis');
+  const anyVis=KEYS.some(key=>S.readings[key]!==undefined);
+  if(!anyVis)document.getElementById('intelEmpty').style.display='';
+}
+
+function updateCustom(){
+  // pH marker
+  const phM=document.getElementById('phMarker');
+  if(S.readings.ph!==undefined){
+    const pct=Math.max(0,Math.min(100,((S.readings.ph-6.8)/(8.2-6.8))*100));
+    phM.style.left=`calc(${pct}% - 1.5px)`;
+    phM.classList.add('vis');
+    const r=C.ph.eval(S.readings.ph);
+    phM.style.background=r.l==='ok'?'var(--green)':r.l==='warn'?'var(--amber)':'var(--red)';
+  } else {phM.classList.remove('vis')}
+
+  // Buffer meter
+  const bf=document.getElementById('bufFill');
+  if(S.readings.alk!==undefined){
+    const pct=Math.max(0,Math.min(100,(S.readings.alk/120)*100));
+    bf.style.width=pct+'%';
+    const r=C.alk.eval(S.readings.alk);
+    bf.className='buf-fill '+(r.l==='ok'?'ok':'warn');
+  } else {bf.style.width='0%';bf.className='buf-fill'}
+
+  // Shield
+  const si=document.getElementById('shieldIcon');
+  const st=document.getElementById('shieldText');
+  if(S.readings.cya!==undefined){
+    const r=C.cya.eval(S.readings.cya);
+    if(r.l==='ok'){si.classList.add('active');st.textContent='UV shield active';st.style.color='var(--green)'}
+    else{si.classList.remove('active');st.textContent=S.readings.cya>60?'Too high — lock risk':'Low — UV exposed';st.style.color='var(--amber)'}
+  } else {si.classList.remove('active');st.textContent='UV protection';st.style.color='var(--t3)'}
+}
+
+function updateScore(){
+  let total=0,max=0;
+  PRIMARY.forEach(k=>{max+=C[k].w;if(S.readings[k]!==undefined)total+=C[k].eval(S.readings[k]).s});
+  const el=document.getElementById('gScore');const bar=document.getElementById('barFill');
+  const label=document.getElementById('testedLabel');const glow=document.getElementById('waterGlow');
+  const pc=PRIMARY.filter(k=>S.readings[k]!==undefined).length;
+  if(pc===0){
+    el.textContent='— —';el.className='g-score';bar.style.width='0%';bar.className='gi-bar-fill';
+    label.textContent='Tap a card to start testing';glow.classList.remove('on');
+    animG(0,'#414d5e','#414d5e');return;
+  }
+  const pct=Math.round((total/max)*100);
+  el.textContent=pct;el.className='g-score live';bar.style.width=pct+'%';
+  if(pct>=75){bar.className='gi-bar-fill ok';animG(pct,'#22c55e','#2dd4bf');glow.classList.add('on')}
+  else if(pct>=45){bar.className='gi-bar-fill warn';animG(pct,'#f59e0b','#22c55e');glow.classList.remove('on')}
+  else{bar.className='gi-bar-fill low';animG(pct,'#ef4444','#f59e0b');glow.classList.remove('on')}
+  label.textContent=`${pc}/4 primary${pc>=4?' · All tested ✓':' · testing...'}`;
+  if(pc>=4)label.style.color='var(--green)';
+}
+
+function showSug(){
+  S.sugShown=true;const el=document.getElementById('sugCard');const txt=document.getElementById('sugText');
+  let s='';
+  if(!S.readings.cya&&S.readings.fc!==undefined&&S.readings.fc<4)
+    s=`Chlorine is low — consider testing <strong>CYA</strong>. If it's low, UV may be the root cause of your chlorine loss.`;
+  else if(!S.readings.alk&&S.readings.ph!==undefined&&(S.readings.ph<7.2||S.readings.ph>7.8))
+    s=`pH is off — checking <strong>Alkalinity</strong> would show if the buffer is the problem.`;
+  else s=`<strong>Calcium Hardness</strong> has never been tested. Low calcium slowly erodes pool surfaces. Worth a quick check while you're here.`;
+  txt.innerHTML=s;el.classList.add('vis');
+}
+
+function showDone(){
+  const card=document.getElementById('doneCard');const title=document.getElementById('doneTitle');const sub=document.getElementById('doneSub');
+  let issues=[];
+  PRIMARY.forEach(k=>{if(S.readings[k]!==undefined){const r=C[k].eval(S.readings[k]);if(r.l!=='ok')issues.push({fc:'Free Chlorine',ph:'pH',alk:'Alkalinity',cya:'CYA'}[k])}});
+  card.className='intel-done vis';
+  if(issues.length===0){
+    card.classList.add('good');title.innerHTML='🎉 Pool is balanced';title.style.color='var(--green)';
+    sub.innerHTML=`All in range. With ${env.temp}° temps, <strong>retest in 3-4 days</strong>. Chlorine drifts first.`;
+  }else{
+    title.innerHTML=`${issues.length} adjustment${issues.length>1?'s':''} needed`;title.style.color='var(--amber)';
+    sub.innerHTML=`<strong>${issues.join(', ')}</strong> — dosing above. <strong>Retest 24-48 hrs</strong> after treatment.`;
+  }
+}
+</script>
+</body>
+</html>
